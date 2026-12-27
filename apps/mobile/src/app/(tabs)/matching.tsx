@@ -1,0 +1,101 @@
+import { formatDateTime, MAX_PICKS, PICK_WINDOW, type MatchSession } from "@hanbakwi/domain";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
+import { SignInGate } from "@/components/SignInGate";
+import { Box, Button, Chip, colors, Screen, Sheet, Status, styles, T } from "@/components/ui";
+import { api, errorMessage } from "@/lib/session";
+import { useLoad } from "@/lib/useLoad";
+
+const TABS = [["upcoming", "예정"], ["ongoing", "진행 중"], ["past", "지난 모임"]] as const;
+type Tab = (typeof TABS)[number][0];
+const EMPTY: Record<Tab, string> = { ongoing: "진행 중인 모임이 없어요.", past: "참여한 모임이 없어요.", upcoming: "예정된 모임이 없어요." };
+
+function tabOf(s: MatchSession, now: number): Tab {
+  if (now < s.startsAt) return "upcoming";
+  return now < s.endsAt ? "ongoing" : "past";
+}
+
+export default function Matching() {
+  return <SignInGate title="매칭" top><Sessions /></SignInGate>;
+}
+
+function Sessions() {
+  const [tab, setTab] = useState<Tab>("past");
+  const { data, error, onRefresh, refreshing, reload, setData } = useLoad(api.matches);
+  const now = Date.now();
+  const sessions = data?.filter((s) => tabOf(s, now) === tab) ?? [];
+  return (
+    <Screen onRefresh={onRefresh} refreshing={refreshing} top>
+      <T tone="h1">매칭</T>
+      <View style={styles.wrap}>{TABS.map(([id, label]) => <Chip key={id} label={label} on={tab === id} onPress={() => setTab(id)} />)}</View>
+      <Status empty={sessions.length === 0 && EMPTY[tab]} error={error} loading={!data} onRetry={reload} />
+      {sessions.map((s) => (
+        <Box key={s.scheduleId}>
+          <T tone="h2">{s.title}</T>
+          <T tone="muted">{formatDateTime(s.startsAt)}</T>
+          {tab === "past" && <Picks onDone={(next) => setData((d) => d?.map((x) => (x.scheduleId === next.scheduleId ? next : x)) ?? null)} session={s} />}
+        </Box>
+      ))}
+    </Screen>
+  );
+}
+
+function Picks({ onDone, session: s }: { onDone: (s: MatchSession) => void; session: MatchSession }) {
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const matched = s.people.filter((p) => p.contact);
+  const canPick = s.phase === "open" && !s.submitted;
+
+  async function submit() {
+    setBusy(true);
+    try {
+      onDone(await api.submitPicks(s.scheduleId, chosen));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: 10 }}>
+      {s.submitted && (matched.length > 0
+        ? matched.map((p) => (
+          <View key={p.id} style={{ backgroundColor: colors.soft, borderRadius: 12, gap: 2, padding: 14 }}>
+            <T tone="accent">서로 골랐어요</T>
+            <T tone="strong">{p.seat}번 · {p.contact?.name}</T>
+            <T selectable>{p.contact?.phone}</T>
+          </View>
+        ))
+        : <T>아직 서로 고른 분이 없어요. 상대가 나중에 고르면 여기에 보여요.</T>)}
+      {canPick && <T>{formatDateTime(s.endsAt + PICK_WINDOW)}까지 최대 {MAX_PICKS}명을 고를 수 있어요. 서로 고른 경우에만 이름과 연락처가 공개돼요.</T>}
+      {!canPick && !s.submitted && <T tone="muted">선택 기간이 끝났어요.</T>}
+      {s.people.map((p) => {
+        const on = canPick ? chosen.includes(p.id) : p.picked;
+        return (
+          <Pressable
+            accessibilityRole="checkbox"
+            aria-checked={on} aria-disabled={!canPick || (!on && chosen.length >= MAX_PICKS)}
+            disabled={!canPick || (!on && chosen.length >= MAX_PICKS)}
+            key={p.id}
+            onPress={() => setChosen(on ? chosen.filter((id) => id !== p.id) : [...chosen, p.id])}
+            style={[styles.between, { borderColor: on ? colors.ink : colors.line, borderRadius: 12, borderWidth: on ? 2 : 1, minHeight: 56, paddingHorizontal: 14 }]}
+          >
+            <T tone="strong">{p.seat}번</T>
+            <T style={{ flex: 1 }} tone="muted">{p.birthBand} · {p.jobGroup}</T>
+            {on && <T tone="accent">골랐어요</T>}
+          </Pressable>
+        );
+      })}
+      {error && <T tone="warn">{error}</T>}
+      {canPick && <Button disabled={busy} label={chosen.length ? `${chosen.length}명에게 보내기` : "고르지 않고 마치기"} onPress={() => setConfirming(true)} />}
+      <Sheet onClose={() => setConfirming(false)} open={confirming} title={chosen.length ? "선택을 보낼까요?" : "고르지 않고 마칠까요?"}>
+        <T>보낸 뒤에는 바꿀 수 없어요.</T>
+        <Button disabled={busy} label={chosen.length ? "보내기" : "마치기"} onPress={submit} />
+      </Sheet>
+    </View>
+  );
+}

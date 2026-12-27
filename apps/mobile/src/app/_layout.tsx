@@ -1,0 +1,23 @@
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { colors } from "@/components/ui";
+import { SessionProvider } from "@/lib/session";
+
+export default function Layout() {
+  return (
+    <SessionProvider>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ contentStyle: { backgroundColor: "#FFF" }, headerBackButtonDisplayMode: "minimal", headerShadowVisible: false, headerTintColor: colors.ink }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "홈" }} />
+        <Stack.Screen name="apply/[scheduleId]" options={{ presentation: "modal", title: "신청하기" }} />
+        <Stack.Screen name="bookmarks" options={{ title: "찜한 모임" }} />
+        <Stack.Screen name="faq" options={{ title: "자주 묻는 질문" }} />
+        <Stack.Screen name="login" options={{ presentation: "modal", title: "로그인" }} />
+        <Stack.Screen name="meetup/[id]" options={{ title: "" }} />
+        <Stack.Screen name="orders" options={{ title: "내 신청" }} />
+        <Stack.Screen name="reviews" options={{ title: "모임 후기" }} />
+        <Stack.Screen name="waitlist" options={{ title: "대기 등록" }} />
+      </Stack>
+    </SessionProvider>
+  );
+}

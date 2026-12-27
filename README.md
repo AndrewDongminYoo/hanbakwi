@@ -1,0 +1,63 @@
+# Hanbakwi (한바퀴)
+
+A demo of a rotation-dating booking service: a Next.js site and an Expo app that share one API and one set of rules.
+The people, meetups and reviews are fictional.
+
+There are no real payments, text messages or identity checks.
+
+## Layout
+
+```log
+packages/domain   Types, rules and the typed API client. No React, no I/O.
+apps/web          Next.js site and the API (`/api/*`), stored in SQLite (`node:sqlite`).
+apps/mobile       Expo Router app. It uses the same API with a bearer token.
+```
+
+Every rule lives in `packages/domain` and takes the current time as an argument.
+The server checks eligibility, price, seats and refunds again. The clients only display them.
+
+## Run
+
+Node.js 24 or later and pnpm are required.
+
+```bash
+pnpm install
+pnpm dev:web      # http://localhost:3000
+pnpm dev:mobile   # needs the web server; press i, a or w
+```
+
+The app finds the API on the computer that runs Metro, port 3000.
+Set `EXPO_PUBLIC_API_URL` to use another address.
+
+The login screen shows the code because no message is sent.
+A production server refuses to log anybody in unless `DEMO_AUTH=1` is set, which `pnpm --filter @hanbakwi/web start` does.
+
+Sample dates are relative to the first start.
+To create them again, stop the server and run `pnpm --filter @hanbakwi/web reset-data`.
+Each new member gets one meetup that has just ended, so that matching can be tried at once.
+
+## Check
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm build
+```
+
+## Rules
+
+| Rule            | Value                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Refund          | 100% until 14 days before, 70% for 7 to 13 days, 50% for 5 to 6 days, then 0%. Counted in Korean calendar days.          |
+| Coupon, credit  | Restored on a full refund. On a partial refund the same percentage comes back as credit.                                |
+| Change          | Until 4 days before. 90% of the payment becomes credit.                                                                  |
+| Early bird      | Ends exactly 4 days before the start.                                                                                    |
+| Confirmation    | 20:00 on the day before, with at least 6 people of each gender. Otherwise cancelled with a full refund.                  |
+| Same-day cancel | First a warning, then 14 days. Within 4 hours of the start: 14 days, then 30.                                            |
+| No-show, late   | 30 days, then 90. Late: 7, 14 and 21 days from the third time, permanent from the sixth. Rules only, no check-in screen. |
+| Waitlist        | Everybody waiting is told together. The first to pay gets the seat.                                                      |
+| Attendee list   | Birth-year band and job group only, for members, refreshed daily at 20:00.                                               |
+| Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment.                                      |
+| Matching        | App only. Contacts are shown only when two people picked each other.                                                     |
+
+These values were chosen for the demo: at most 3 picks, a 24-hour pick window, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.

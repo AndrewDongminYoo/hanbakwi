@@ -1,0 +1,14 @@
+{
+  "name": "hanbakwi",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "pnpm --filter @hanbakwi/web build",
+    "dev:mobile": "pnpm --filter @hanbakwi/mobile start",
+    "dev:web": "pnpm --filter @hanbakwi/web dev",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

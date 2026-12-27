@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+.data/
+.expo/
+.next/
+android/
+dist/
+expo-env.d.ts
+ios/
+next-env.d.ts
+*.tsbuildinfo

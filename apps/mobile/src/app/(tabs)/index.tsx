@@ -13,7 +13,9 @@ export default function Home() {
   const { data, error, onRefresh, refreshing, reload } = useLoad(api.home);
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} top>
-      <T style={{ fontWeight: "800" }} tone="h2">{BRAND}</T>
+      <T style={{ fontWeight: "800" }} tone="h2">
+        {BRAND}
+      </T>
       <TableArt aspectRatio={1.4} id="hero-3" radius={24} />
       <View style={{ gap: 10 }}>
         <T tone="h1">한 테이블에서,{"\n"}모두와 한 번씩.</T>
@@ -24,9 +26,17 @@ export default function Home() {
       <Status error={error} loading={!data} onRetry={reload} />
       {data && (
         <>
-          <CardRail bookmarkedIds={data.bookmarkedIds} cards={data.thisWeek} title="이번 주, 서울에서" />
+          <CardRail
+            bookmarkedIds={data.bookmarkedIds}
+            cards={data.thisWeek}
+            title="이번 주, 서울에서"
+          />
           <CardRail bookmarkedIds={data.bookmarkedIds} cards={data.nearby} title="우리 동네에서" />
-          <CardRail bookmarkedIds={data.bookmarkedIds} cards={data.themed} title="조금 다른 한 바퀴" />
+          <CardRail
+            bookmarkedIds={data.bookmarkedIds}
+            cards={data.themed}
+            title="조금 다른 한 바퀴"
+          />
         </>
       )}
     </Screen>

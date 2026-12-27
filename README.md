@@ -49,18 +49,18 @@ pnpm build
 
 ## Rules
 
-| Rule            | Value                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Refund          | 100% until 14 days before, 70% for 7 to 13 days, 50% for 5 to 6 days, then 0%. Counted in Korean calendar days.          |
-| Coupon, credit  | Restored on a full refund. On a partial refund the same percentage comes back as credit.                                |
-| Change          | Until 4 days before. 90% of the payment becomes credit.                                                                  |
-| Early bird      | Ends exactly 4 days before the start.                                                                                    |
-| Confirmation    | 20:00 on the day before, with at least 6 people of each gender. Otherwise cancelled with a full refund.                  |
-| Same-day cancel | First a warning, then 14 days. Within 4 hours of the start: 14 days, then 30.                                            |
-| No-show, late   | 30 days, then 90. Late: 7, 14 and 21 days from the third time, permanent from the sixth. Rules only, no check-in screen. |
-| Waitlist        | Everybody waiting is told together. The first to pay gets the seat.                                                      |
-| Attendee list   | Birth-year band and job group only, for members, refreshed daily at 20:00.                                               |
+| Rule            | Value                                                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Refund          | 100% until 14 days before, 70% for 7 to 13 days, 50% for 5 to 6 days, then 0%. Counted in Korean calendar days.             |
+| Coupon, credit  | Restored on a full refund. On a partial refund the same percentage comes back as credit.                                    |
+| Change          | Until 4 days before. 90% of the payment becomes credit.                                                                     |
+| Early bird      | Ends exactly 4 days before the start.                                                                                       |
+| Confirmation    | 20:00 on the day before, with at least 6 people of each gender. Otherwise cancelled with a full refund.                     |
+| Same-day cancel | First a warning, then 14 days. Within 4 hours of the start: 14 days, then 30.                                               |
+| No-show, late   | 30 days, then 90. Late: 7, 14 and 21 days from the third time, permanent from the sixth. Rules only, no check-in screen.    |
+| Waitlist        | Everybody waiting is told together. The first to pay gets the seat.                                                         |
+| Attendee list   | Birth-year band and job group only, for members, refreshed daily at 20:00.                                                  |
 | Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back. |
-| Matching        | App only. Contacts are shown only when two people picked each other.                                                     |
+| Matching        | App only. Contacts are shown only when two people picked each other.                                                        |
 
 These values were chosen for the demo: at most 3 picks, a 24-hour pick window, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.

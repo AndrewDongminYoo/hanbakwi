@@ -52,17 +52,41 @@ function schedule(over: Partial<Schedule> = {}): Schedule {
   };
 }
 const meetup: Meetup = {
-  about: [], durationMinutes: 120, id: "m1", includes: "", programId: "classic", regionId: "seongsu", summary: "", title: "성수 클래식",
+  about: [],
+  durationMinutes: 120,
+  id: "m1",
+  includes: "",
+  programId: "classic",
+  regionId: "seongsu",
+  summary: "",
+  title: "성수 클래식",
 };
 const man = { birthYear: 1993, gender: "male" } as const;
 const woman = { birthYear: 1993, gender: "female" } as const;
 
 test("refund percentage changes at each calendar-day boundary", () => {
-  const expected: Array<[number, number]> = [[14, 100], [13, 70], [7, 70], [6, 50], [5, 50], [4, 0], [3, 0], [0, 0]];
+  const expected: Array<[number, number]> = [
+    [14, 100],
+    [13, 70],
+    [7, 70],
+    [6, 50],
+    [5, 50],
+    [4, 0],
+    [3, 0],
+    [0, 0],
+  ];
   for (const [days, percent] of expected) {
     // Same answer at both ends of the day: the rule counts dates, not 24-hour blocks.
-    assert.equal(refundPercent(kstTime(TODAY + days, 13), kstTime(TODAY, 0)), percent, `D-${days} 00:00`);
-    assert.equal(refundPercent(kstTime(TODAY + days, 13), kstTime(TODAY, 23, 59)), percent, `D-${days} 23:59`);
+    assert.equal(
+      refundPercent(kstTime(TODAY + days, 13), kstTime(TODAY, 0)),
+      percent,
+      `D-${days} 00:00`
+    );
+    assert.equal(
+      refundPercent(kstTime(TODAY + days, 13), kstTime(TODAY, 23, 59)),
+      percent,
+      `D-${days} 23:59`
+    );
   }
 });
 
@@ -75,8 +99,18 @@ test("change is allowed until D-4 even though the refund is already 0%", () => {
 test("coupon and credit follow the refund rule", () => {
   const p = quotePayment(50000, { id: "c", label: "", percent: 10 }, 15000);
   assert.deepEqual(p, { cash: 30000, couponDiscount: 5000, creditUsed: 15000, price: 50000 });
-  assert.deepEqual(quoteRefund(p, 100), { cash: 30000, credit: 15000, percent: 100, restoresCoupon: true });
-  assert.deepEqual(quoteRefund(p, 70), { cash: 21000, credit: 14000, percent: 70, restoresCoupon: false });
+  assert.deepEqual(quoteRefund(p, 100), {
+    cash: 30000,
+    credit: 15000,
+    percent: 100,
+    restoresCoupon: true,
+  });
+  assert.deepEqual(quoteRefund(p, 70), {
+    cash: 21000,
+    credit: 14000,
+    percent: 70,
+    restoresCoupon: false,
+  });
   assert.deepEqual(quoteRefund(p, 0), { cash: 0, credit: 0, percent: 0, restoresCoupon: false });
   assert.equal(changeCredit(p), 40500);
   assert.equal(quotePayment(30000, null, 90000).cash, 0);
@@ -97,28 +131,58 @@ test("arrival more than five minutes after the start is late", () => {
 });
 
 test("penalty ladders", () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((n) => penaltyDays("late", n)), [0, 0, 7, 14, 21, Infinity, Infinity]);
-  assert.deepEqual([1, 2, 3].map((n) => penaltyDays("sameDayCancel", n)), [0, 14, 14]);
-  assert.deepEqual([1, 2].map((n) => penaltyDays("lateCancel", n)), [14, 30]);
-  assert.deepEqual([1, 2].map((n) => penaltyDays("noShow", n)), [30, 90]);
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6, 7].map((n) => penaltyDays("late", n)),
+    [0, 0, 7, 14, 21, Infinity, Infinity]
+  );
+  assert.deepEqual(
+    [1, 2, 3].map((n) => penaltyDays("sameDayCancel", n)),
+    [0, 14, 14]
+  );
+  assert.deepEqual(
+    [1, 2].map((n) => penaltyDays("lateCancel", n)),
+    [14, 30]
+  );
+  assert.deepEqual(
+    [1, 2].map((n) => penaltyDays("noShow", n)),
+    [30, 90]
+  );
 });
 
 test("kinds are counted separately and overlapping restrictions run in sequence", () => {
-  const mixed = [{ at: NOW, kind: "sameDayCancel" }, { at: NOW, kind: "late" }] as const;
+  const mixed = [
+    { at: NOW, kind: "sameDayCancel" },
+    { at: NOW, kind: "late" },
+  ] as const;
   assert.equal(restrictionAt(mixed, NOW).active, false);
-  const stacked = [{ at: NOW - DAY, kind: "lateCancel" }, { at: NOW, kind: "noShow" }] as const;
+  const stacked = [
+    { at: NOW - DAY, kind: "lateCancel" },
+    { at: NOW, kind: "noShow" },
+  ] as const;
   assert.equal(restrictionAt(stacked, NOW).until, NOW - DAY + 44 * DAY);
-  const apart = [{ at: NOW - 100 * DAY, kind: "lateCancel" }, { at: NOW, kind: "noShow" }] as const;
+  const apart = [
+    { at: NOW - 100 * DAY, kind: "lateCancel" },
+    { at: NOW, kind: "noShow" },
+  ] as const;
   assert.equal(restrictionAt(apart, NOW).until, NOW + 30 * DAY);
   assert.equal(restrictionAt([{ at: NOW - 14 * DAY, kind: "lateCancel" }], NOW).active, false);
-  assert.equal(restrictionAt(Array.from({ length: 6 }, () => ({ at: NOW, kind: "late" as const })), NOW).permanent, true);
+  assert.equal(
+    restrictionAt(
+      Array.from({ length: 6 }, () => ({ at: NOW, kind: "late" as const })),
+      NOW
+    ).permanent,
+    true
+  );
 });
 
 test("a meetup is settled at 20:00 the day before", () => {
   const s = schedule({ startsAt: kstTime(TODAY + 1, 13) });
   assert.equal(settledState(s, kstTime(TODAY, 19, 59)), "open");
   assert.equal(settledState(s, kstTime(TODAY, 20)), "confirmed");
-  assert.equal(settledState({ ...s, taken: { female: 5, male: 12 } }, kstTime(TODAY, 20)), "cancelled");
+  assert.equal(
+    settledState({ ...s, taken: { female: 5, male: 12 } }, kstTime(TODAY, 20)),
+    "cancelled"
+  );
 });
 
 test("block reasons", () => {
@@ -130,14 +194,22 @@ test("block reasons", () => {
   assert.equal(blockReason(schedule({ taken: { female: 0, male: 12 } }), woman, ctx), null);
   assert.equal(blockReason(schedule({ startsAt: NOW }), man, ctx), "started");
   assert.equal(blockReason(schedule(), man, { ...ctx, alreadyApplied: true }), "alreadyApplied");
-  assert.equal(blockReason(schedule(), man, { ...ctx, penalties: [{ at: NOW, kind: "noShow" }] }), "restricted");
+  assert.equal(
+    blockReason(schedule(), man, { ...ctx, penalties: [{ at: NOW, kind: "noShow" }] }),
+    "restricted"
+  );
 });
 
 test("all conditions must hold for the same schedule", () => {
-  const early = schedule({ id: "a", startsAt: kstTime(TODAY + 1, 19), taken: { female: 12, male: 11 } });
+  const early = schedule({
+    id: "a",
+    startsAt: kstTime(TODAY + 1, 19),
+    taken: { female: 12, male: 11 },
+  });
   const later = schedule({ id: "b", startsAt: kstTime(TODAY + 5, 19) });
   const day = { from: "2027-03-11", to: "2027-03-11" };
-  const find = (over: object) => searchMeetups([meetup], [early, later], { ...EMPTY_FILTER, ...over }, null, NOW);
+  const find = (over: object) =>
+    searchMeetups([meetup], [early, later], { ...EMPTY_FILTER, ...over }, null, NOW);
   assert.equal(find({ dates: [day] }).length, 1);
   assert.equal(find({ party: 2 }).length, 1);
   assert.equal(find({ dates: [day], party: 2 }).length, 0);
@@ -156,9 +228,18 @@ test("card price ignores a gender that is sold out", () => {
 });
 
 test("filters survive a round trip and reject bad input", () => {
-  const f = { ...EMPTY_FILTER, area: "metro" as const, bornFrom: 1990, dates: [{ from: "2027-03-11", to: "2027-03-13" }], party: 2 as const, query: "성수 & 밤" };
+  const f = {
+    ...EMPTY_FILTER,
+    area: "metro" as const,
+    bornFrom: 1990,
+    dates: [{ from: "2027-03-11", to: "2027-03-13" }],
+    party: 2 as const,
+    query: "성수 & 밤",
+  };
   assert.deepEqual(parseFilter(new URLSearchParams(filterToQuery(f))), f);
-  const bad = parseFilter(new URLSearchParams("area=x&dates=2027-02-30,zz,2027-03-12~2027-03-10&region=mars&sort=1"));
+  const bad = parseFilter(
+    new URLSearchParams("area=x&dates=2027-02-30,zz,2027-03-12~2027-03-10&region=mars&sort=1")
+  );
   assert.deepEqual(bad, EMPTY_FILTER);
   const many = Array.from({ length: 12 }, (_, i) => `2027-03-${10 + i}`).join(",");
   assert.equal(parseFilter(new URLSearchParams({ dates: many })).dates.length, 8);
@@ -170,11 +251,18 @@ test("calendar taps", () => {
   assert.deepEqual(tapDate(one.dates, "2027-03-10", "day", null).dates, []);
   const start = tapDate(one.dates, "2027-03-15", "range", null);
   assert.equal(start.pendingFrom, "2027-03-15");
-  assert.deepEqual(tapDate(start.dates, "2027-03-09", "range", start.pendingFrom).dates, [{ from: "2027-03-09", to: "2027-03-15" }]);
+  assert.deepEqual(tapDate(start.dates, "2027-03-09", "range", start.pendingFrom).dates, [
+    { from: "2027-03-09", to: "2027-03-15" },
+  ]);
 });
 
 test("contact is shared only when both picked each other", () => {
-  const picks = [{ from: "me", to: "a" }, { from: "me", to: "b" }, { from: "a", to: "me" }, { from: "c", to: "me" }];
+  const picks = [
+    { from: "me", to: "a" },
+    { from: "me", to: "b" },
+    { from: "a", to: "me" },
+    { from: "c", to: "me" },
+  ];
   assert.deepEqual(mutualMatches(picks, "me"), ["a"]);
 });
 
@@ -194,7 +282,12 @@ test("early-bird price ends exactly four days before the start", () => {
 });
 
 test("birth bands", () => {
-  assert.deepEqual([1988, 1990, 1996, 2001].map(birthBand), ["80년대 후반", "90년대 초반", "90년대 중반", "00년대 초반"]);
+  assert.deepEqual([1988, 1990, 1996, 2001].map(birthBand), [
+    "80년대 후반",
+    "90년대 초반",
+    "90년대 중반",
+    "00년대 초반",
+  ]);
 });
 
 test("times are formatted in Korean time", () => {

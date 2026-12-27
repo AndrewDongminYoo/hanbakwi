@@ -10,7 +10,12 @@ export default function Page() {
       {FAQ.map((group) => (
         <section key={group.title}>
           <h2>{group.title}</h2>
-          {group.items.map((item) => <details className="faq" key={item.q}><summary>{item.q}</summary><p>{item.a}</p></details>)}
+          {group.items.map((item) => (
+            <details className="faq" key={item.q}>
+              <summary>{item.q}</summary>
+              <p>{item.a}</p>
+            </details>
+          ))}
         </section>
       ))}
     </div>

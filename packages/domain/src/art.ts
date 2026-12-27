@@ -38,8 +38,18 @@ export function tableArt(id: string): TableArt {
   for (let i = 0; i < seats; i += 1) {
     const angle = turn + (i / seats) * Math.PI * 2;
     const color = i % 2 ? palette.women : palette.men;
-    circles.push({ color, r: 0.062, x: 0.5 + Math.cos(angle) * 0.35, y: 0.5 + Math.sin(angle) * 0.35 });
-    circles.push({ color, r: 0.02, x: 0.5 + Math.cos(angle) * 0.17, y: 0.5 + Math.sin(angle) * 0.17 });
+    circles.push({
+      color,
+      r: 0.062,
+      x: 0.5 + Math.cos(angle) * 0.35,
+      y: 0.5 + Math.sin(angle) * 0.35,
+    });
+    circles.push({
+      color,
+      r: 0.02,
+      x: 0.5 + Math.cos(angle) * 0.17,
+      y: 0.5 + Math.sin(angle) * 0.17,
+    });
   }
   return { background: palette.background, circles };
 }

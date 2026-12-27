@@ -1,4 +1,10 @@
-import { formatDateTime, formatWon, GENDER_NAMES, regionLabel, type MeetupCard as Card } from "@hanbakwi/domain";
+import {
+  formatDateTime,
+  formatWon,
+  GENDER_NAMES,
+  regionLabel,
+  type MeetupCard as Card,
+} from "@hanbakwi/domain";
 import Link from "next/link";
 import { BookmarkButton } from "./BookmarkButton";
 import { TableArt } from "./TableArt";
@@ -11,10 +17,17 @@ export function MeetupCard({ bookmarked, card }: { bookmarked: boolean; card: Ca
         <div className="badges">
           <span className="badge">{formatDateTime(card.nextStartsAt)}</span>
           {card.soldOut.map((g) => (
-            <span className="badge dark" key={g}>{GENDER_NAMES[g]} 마감</span>
+            <span className="badge dark" key={g}>
+              {GENDER_NAMES[g]} 마감
+            </span>
           ))}
         </div>
-        <BookmarkButton initial={bookmarked} key={String(bookmarked)} meetupId={card.id} title={card.title} />
+        <BookmarkButton
+          initial={bookmarked}
+          key={String(bookmarked)}
+          meetupId={card.id}
+          title={card.title}
+        />
       </div>
       <h3>
         <Link href={`/meetups/${card.id}`}>{card.title}</Link>

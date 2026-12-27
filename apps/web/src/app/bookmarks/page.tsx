@@ -13,7 +13,11 @@ export default async function Page() {
     <>
       <h1>찜한 모임</h1>
       {items.length === 0 && <Empty text="찜한 모임이 없어요." />}
-      <div className="grid">{items.map((card) => <MeetupCard bookmarked card={card} key={card.id} />)}</div>
+      <div className="grid">
+        {items.map((card) => (
+          <MeetupCard bookmarked card={card} key={card.id} />
+        ))}
+      </div>
     </>
   );
 }

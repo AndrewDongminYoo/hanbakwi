@@ -4,7 +4,15 @@ import { useSession } from "@/lib/session";
 import { Button, Screen, T } from "./ui";
 
 /** Shows the children only to signed-in members. */
-export function SignInGate({ children, title, top = false }: { children: ReactNode; title: string; top?: boolean }) {
+export function SignInGate({
+  children,
+  title,
+  top = false,
+}: {
+  children: ReactNode;
+  title: string;
+  top?: boolean;
+}) {
   const { me } = useSession();
   const router = useRouter();
   if (me) return children;

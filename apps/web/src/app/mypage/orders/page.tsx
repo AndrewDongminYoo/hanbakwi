@@ -26,14 +26,36 @@ export default async function Page() {
       {orders.map((o) => (
         <article className="box" key={o.id}>
           <p className="accent">{statusLabel(o, now)}</p>
-          <h2><Link href={`/meetups/${o.meetupId}`}>{o.title}</Link></h2>
-          <p className="muted">{formatDateTime(o.startsAt)} · {regionLabel(o.regionId)}</p>
+          <h2>
+            <Link href={`/meetups/${o.meetupId}`}>{o.title}</Link>
+          </h2>
+          <p className="muted">
+            {formatDateTime(o.startsAt)} · {regionLabel(o.regionId)}
+          </p>
           {o.venue && <p>장소: {o.venue}</p>}
           <dl className="bill">
-            <dt>결제 금액</dt><dd>{formatWon(o.payment.cash)}</dd>
-            {o.payment.couponDiscount > 0 && <><dt>쿠폰</dt><dd>{formatWon(o.payment.couponDiscount)}</dd></>}
-            {o.payment.creditUsed > 0 && <><dt>사용한 금액권</dt><dd>{formatWon(o.payment.creditUsed)}</dd></>}
-            {o.refunded && <><dt>환불</dt><dd>{formatWon(o.refunded.cash)}</dd><dt>돌려받은 금액권</dt><dd>{formatWon(o.refunded.credit)}</dd></>}
+            <dt>결제 금액</dt>
+            <dd>{formatWon(o.payment.cash)}</dd>
+            {o.payment.couponDiscount > 0 && (
+              <>
+                <dt>쿠폰</dt>
+                <dd>{formatWon(o.payment.couponDiscount)}</dd>
+              </>
+            )}
+            {o.payment.creditUsed > 0 && (
+              <>
+                <dt>사용한 금액권</dt>
+                <dd>{formatWon(o.payment.creditUsed)}</dd>
+              </>
+            )}
+            {o.refunded && (
+              <>
+                <dt>환불</dt>
+                <dd>{formatWon(o.refunded.cash)}</dd>
+                <dt>돌려받은 금액권</dt>
+                <dd>{formatWon(o.refunded.credit)}</dd>
+              </>
+            )}
           </dl>
           <OrderActions order={o} />
         </article>

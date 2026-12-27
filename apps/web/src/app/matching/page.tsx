@@ -7,26 +7,60 @@ import { memberContext } from "@/server/session";
 
 export const metadata: Metadata = { title: "매칭" };
 
-const TABS = [["upcoming", "예정 모임"], ["ongoing", "진행 중 모임"], ["past", "지난 모임"]] as const;
+const TABS = [
+  ["upcoming", "예정 모임"],
+  ["ongoing", "진행 중 모임"],
+  ["past", "지난 모임"],
+] as const;
 
 export default async function Page({ searchParams }: PageProps<"/matching">) {
   const raw = (await searchParams).tab;
   const tab = TABS.find(([id]) => id === raw)?.[0] ?? "upcoming";
   const { db, now, user } = await memberContext("/matching");
-  const sessions = listMatches(db, user, now).filter((s) => tab === (now < s.startsAt ? "upcoming" : now < s.endsAt ? "ongoing" : "past"));
+  const sessions = listMatches(db, user, now).filter(
+    (s) => tab === (now < s.startsAt ? "upcoming" : now < s.endsAt ? "ongoing" : "past")
+  );
   return (
     <div className="narrow">
       <h1>매칭</h1>
       <nav aria-label="매칭 구분" className="anchors">
-        {TABS.map(([id, label]) => <Link aria-current={tab === id ? "page" : undefined} href={`/matching?tab=${id}`} key={id}>{label}</Link>)}
+        {TABS.map(([id, label]) => (
+          <Link
+            aria-current={tab === id ? "page" : undefined}
+            href={`/matching?tab=${id}`}
+            key={id}
+          >
+            {label}
+          </Link>
+        ))}
       </nav>
-      {tab === "past" && <p className="demo">상대를 고르고 매칭 결과를 확인하는 일은 앱에서 할 수 있어요.</p>}
-      {sessions.length === 0 && <Empty text={tab === "upcoming" ? "예정된 모임이 없어요." : tab === "ongoing" ? "진행 중인 모임이 없어요." : "참여한 모임이 없어요."} />}
+      {tab === "past" && (
+        <p className="demo">상대를 고르고 매칭 결과를 확인하는 일은 앱에서 할 수 있어요.</p>
+      )}
+      {sessions.length === 0 && (
+        <Empty
+          text={
+            tab === "upcoming"
+              ? "예정된 모임이 없어요."
+              : tab === "ongoing"
+                ? "진행 중인 모임이 없어요."
+                : "참여한 모임이 없어요."
+          }
+        />
+      )}
       {sessions.map((s) => (
         <article className="box" key={s.scheduleId}>
           <strong>{s.title}</strong>
           <p className="muted">{formatDateTime(s.startsAt)}</p>
-          {tab === "past" && <p>{s.submitted ? "선택을 보냈어요. 앱에서 결과를 확인해 주세요." : s.phase === "open" ? `${formatDateTime(s.endsAt + 86_400_000)}까지 앱에서 고를 수 있어요.` : "선택 기간이 끝났어요."}</p>}
+          {tab === "past" && (
+            <p>
+              {s.submitted
+                ? "선택을 보냈어요. 앱에서 결과를 확인해 주세요."
+                : s.phase === "open"
+                  ? `${formatDateTime(s.endsAt + 86_400_000)}까지 앱에서 고를 수 있어요.`
+                  : "선택 기간이 끝났어요."}
+            </p>
+          )}
         </article>
       ))}
     </div>

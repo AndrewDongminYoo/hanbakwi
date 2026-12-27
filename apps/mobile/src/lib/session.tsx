@@ -1,6 +1,14 @@
 import { ApiError, createClient, type Me } from "@hanbakwi/domain";
 import Constants from "expo-constants";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { tokenStorage } from "./storage";
 
 /** In development the API runs on the same computer as Metro. */
@@ -48,21 +56,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
   }, [refresh]);
 
-  const value = useMemo<Session>(() => ({
-    me,
-    refresh,
-    async signIn(next) {
-      token = next;
-      await tokenStorage.write(next);
-      await refresh();
-    },
-    async signOut() {
-      await api.logout().catch(() => undefined);
-      token = null;
-      await tokenStorage.write(null);
-      setMe(null);
-    },
-  }), [me, refresh]);
+  const value = useMemo<Session>(
+    () => ({
+      me,
+      refresh,
+      async signIn(next) {
+        token = next;
+        await tokenStorage.write(next);
+        await refresh();
+      },
+      async signOut() {
+        await api.logout().catch(() => undefined);
+        token = null;
+        await tokenStorage.write(null);
+        setMe(null);
+      },
+    }),
+    [me, refresh]
+  );
   // Screens load data as soon as they mount, so the saved token must be in place first.
   return <SessionContext.Provider value={value}>{ready ? children : null}</SessionContext.Provider>;
 }

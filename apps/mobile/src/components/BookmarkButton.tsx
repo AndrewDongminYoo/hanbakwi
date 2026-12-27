@@ -4,7 +4,15 @@ import { Pressable, Text } from "react-native";
 import { api, useSession } from "@/lib/session";
 import { colors } from "./ui";
 
-export function BookmarkButton({ initial, meetupId, title }: { initial: boolean; meetupId: string; title: string }) {
+export function BookmarkButton({
+  initial,
+  meetupId,
+  title,
+}: {
+  initial: boolean;
+  meetupId: string;
+  title: string;
+}) {
   const router = useRouter();
   const { me } = useSession();
   const [on, setOn] = useState(initial);
@@ -26,9 +34,18 @@ export function BookmarkButton({ initial, meetupId, title }: { initial: boolean;
       accessibilityRole="button"
       aria-selected={on}
       onPress={toggle}
-      style={{ alignItems: "center", backgroundColor: "rgba(255,255,255,0.94)", borderRadius: 22, height: 44, justifyContent: "center", width: 44 }}
+      style={{
+        alignItems: "center",
+        backgroundColor: "rgba(255,255,255,0.94)",
+        borderRadius: 22,
+        height: 44,
+        justifyContent: "center",
+        width: 44,
+      }}
     >
-      <Text style={{ color: on ? colors.warn : colors.ink, fontSize: 22, lineHeight: 26 }}>{on ? "♥" : "♡"}</Text>
+      <Text style={{ color: on ? colors.warn : colors.ink, fontSize: 22, lineHeight: 26 }}>
+        {on ? "♥" : "♡"}
+      </Text>
     </Pressable>
   );
 }

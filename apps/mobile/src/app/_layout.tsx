@@ -10,9 +10,19 @@ export default function Layout() {
   return (
     <SessionProvider>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ contentStyle: { backgroundColor: "#FFF" }, headerBackButtonDisplayMode: "minimal", headerShadowVisible: false, headerTintColor: colors.ink }}>
+      <Stack
+        screenOptions={{
+          contentStyle: { backgroundColor: "#FFF" },
+          headerBackButtonDisplayMode: "minimal",
+          headerShadowVisible: false,
+          headerTintColor: colors.ink,
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "홈" }} />
-        <Stack.Screen name="apply/[scheduleId]" options={{ presentation: "modal", title: "신청하기" }} />
+        <Stack.Screen
+          name="apply/[scheduleId]"
+          options={{ presentation: "modal", title: "신청하기" }}
+        />
         <Stack.Screen name="bookmarks" options={{ title: "찜한 모임" }} />
         <Stack.Screen name="faq" options={{ title: "자주 묻는 질문" }} />
         <Stack.Screen name="login" options={{ presentation: "modal", title: "로그인" }} />

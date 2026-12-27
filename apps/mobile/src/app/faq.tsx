@@ -8,7 +8,12 @@ export default function Faq() {
       {FAQ.map((group) => (
         <View key={group.title} style={{ gap: 16 }}>
           <T tone="h2">{group.title}</T>
-          {group.items.map((item) => <View key={item.q} style={{ gap: 4 }}><T tone="strong">{item.q}</T><T>{item.a}</T></View>)}
+          {group.items.map((item) => (
+            <View key={item.q} style={{ gap: 4 }}>
+              <T tone="strong">{item.q}</T>
+              <T>{item.a}</T>
+            </View>
+          ))}
         </View>
       ))}
     </Screen>

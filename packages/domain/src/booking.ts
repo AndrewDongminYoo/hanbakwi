@@ -28,12 +28,7 @@ export function acceptsBirthYear(s: Schedule, viewer: Viewer): boolean {
 }
 
 export type BlockReason =
-  | "age"
-  | "alreadyApplied"
-  | "cancelled"
-  | "restricted"
-  | "soldOut"
-  | "started";
+  "age" | "alreadyApplied" | "cancelled" | "restricted" | "soldOut" | "started";
 
 export const BLOCK_MESSAGES: Record<BlockReason, string> = {
   age: "이 일정의 참여 연령에 해당하지 않아요.",
@@ -47,7 +42,7 @@ export const BLOCK_MESSAGES: Record<BlockReason, string> = {
 export function blockReason(
   s: Schedule,
   viewer: Viewer,
-  context: { alreadyApplied: boolean; now: number; penalties: readonly Penalty[] },
+  context: { alreadyApplied: boolean; now: number; penalties: readonly Penalty[] }
 ): BlockReason | null {
   if (s.state === "cancelled") return "cancelled";
   if (s.startsAt <= context.now) return "started";
@@ -62,10 +57,16 @@ export const EARLY_BIRD_DAYS = 4;
 
 /** The early-bird price ends exactly four days before the meetup starts. */
 export function priceAt(
-  terms: { earlyPrice: number | null; listPrice: number; salePrice: number | null; startsAt: number },
-  now: number,
+  terms: {
+    earlyPrice: number | null;
+    listPrice: number;
+    salePrice: number | null;
+    startsAt: number;
+  },
+  now: number
 ): number {
-  if (terms.earlyPrice !== null && now < terms.startsAt - EARLY_BIRD_DAYS * DAY) return terms.earlyPrice;
+  if (terms.earlyPrice !== null && now < terms.startsAt - EARLY_BIRD_DAYS * DAY)
+    return terms.earlyPrice;
   return terms.salePrice ?? terms.listPrice;
 }
 

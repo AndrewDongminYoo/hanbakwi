@@ -34,29 +34,73 @@ export default async function Page({ params }: PageProps<"/meetups/[id]">) {
           <TableArt className="detail-art" id={meetup.id} />
           <div className="detail-title">
             <div>
-              <p className="muted">{programName(meetup.programId)} · {regionLabel(meetup.regionId)}</p>
+              <p className="muted">
+                {programName(meetup.programId)} · {regionLabel(meetup.regionId)}
+              </p>
               <h1>{meetup.title}</h1>
               <p>{meetup.summary}</p>
             </div>
-            <BookmarkButton initial={detail.bookmarked} key={String(detail.bookmarked)} meetupId={meetup.id} title={meetup.title} />
+            <BookmarkButton
+              initial={detail.bookmarked}
+              key={String(detail.bookmarked)}
+              meetupId={meetup.id}
+              title={meetup.title}
+            />
           </div>
           <dl className="facts">
-            <dt>진행 시간</dt><dd>약 {meetup.durationMinutes}분</dd>
-            <dt>포함 사항</dt><dd>{meetup.includes}</dd>
+            <dt>진행 시간</dt>
+            <dd>약 {meetup.durationMinutes}분</dd>
+            <dt>포함 사항</dt>
+            <dd>{meetup.includes}</dd>
           </dl>
-          <nav aria-label="상세 메뉴" className="anchors"><a href="#about">모임 소개</a><a href="#reviews">후기</a><a href="#rules">필수 동의사항</a></nav>
-          <section id="about"><h2>모임 소개</h2>{meetup.about.map((line) => <p key={line}>{line}</p>)}</section>
-          <section id="reviews"><h2>후기</h2>
-            {reviews.length === 0 ? <p className="muted">아직 후기가 없어요.</p> : <div className="reviews">{reviews.map((r) => <ReviewCard key={r.id} review={r} />)}</div>}
+          <nav aria-label="상세 메뉴" className="anchors">
+            <a href="#about">모임 소개</a>
+            <a href="#reviews">후기</a>
+            <a href="#rules">필수 동의사항</a>
+          </nav>
+          <section id="about">
+            <h2>모임 소개</h2>
+            {meetup.about.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
           </section>
-          <section id="rules"><h2>필수 동의사항</h2>
-            {CONSENTS.map((c) => <div key={c.id}><h3>{c.title}</h3><ul>{c.body.map((line) => <li key={line}>{line}</li>)}</ul></div>)}
+          <section id="reviews">
+            <h2>후기</h2>
+            {reviews.length === 0 ? (
+              <p className="muted">아직 후기가 없어요.</p>
+            ) : (
+              <div className="reviews">
+                {reviews.map((r) => (
+                  <ReviewCard key={r.id} review={r} />
+                ))}
+              </div>
+            )}
           </section>
-          <a className="button jump" href="#schedules">일정 고르기</a>
+          <section id="rules">
+            <h2>필수 동의사항</h2>
+            {CONSENTS.map((c) => (
+              <div key={c.id}>
+                <h3>{c.title}</h3>
+                <ul>
+                  {c.body.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+          <a className="button jump" href="#schedules">
+            일정 고르기
+          </a>
         </div>
         <SchedulePanel detail={detail} key={meetup.id} me={member} />
       </div>
-      <CardRail bookmarkedIds={detail.bookmarkedIds} cards={detail.similar} note="같은 지역에서 열려요" title="비슷한 모임" />
+      <CardRail
+        bookmarkedIds={detail.bookmarkedIds}
+        cards={detail.similar}
+        note="같은 지역에서 열려요"
+        title="비슷한 모임"
+      />
     </>
   );
 }

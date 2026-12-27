@@ -167,17 +167,23 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new ApiError(response.status, data?.code ?? "unknown", data?.message ?? "요청을 처리하지 못했어요.");
+      throw new ApiError(
+        response.status,
+        data?.code ?? "unknown",
+        data?.message ?? "요청을 처리하지 못했어요."
+      );
     }
     return data as T;
   }
   type Ok = { ok: true };
   return {
-    bookmark: (meetupId: string, on: boolean) => call<Ok>(on ? "PUT" : "DELETE", `/bookmarks/${meetupId}`),
+    bookmark: (meetupId: string, on: boolean) =>
+      call<Ok>(on ? "PUT" : "DELETE", `/bookmarks/${meetupId}`),
     bookmarks: () => call<MeetupList>("GET", "/bookmarks"),
     cancelOrder: (id: string, expected: { cash: number; credit: number }) =>
       call<OrderView>("POST", `/orders/${id}/cancel`, expected),
-    changeOrder: (id: string, expected: { credit: number }) => call<OrderView>("POST", `/orders/${id}/change`, expected),
+    changeOrder: (id: string, expected: { credit: number }) =>
+      call<OrderView>("POST", `/orders/${id}/change`, expected),
     createOrder: (input: {
       scheduleId: string;
       couponId: string | null;
@@ -202,9 +208,14 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     submitPicks: (scheduleId: string, ids: string[]) =>
       call<MatchSession>("POST", `/matches/${scheduleId}/picks`, { ids }),
     verify: (phone: string, code: string, identity?: IdentityInput) =>
-      call<{ needsSignup: boolean; token: string | null }>("POST", "/auth/verify", { code, identity, phone }),
+      call<{ needsSignup: boolean; token: string | null }>("POST", "/auth/verify", {
+        code,
+        identity,
+        phone,
+      }),
     waitlist: () => call<WaitlistItem[]>("GET", "/waitlist"),
-    waitlistToggle: (scheduleId: string, on: boolean) => call<Ok>(on ? "PUT" : "DELETE", `/waitlist/${scheduleId}`),
+    waitlistToggle: (scheduleId: string, on: boolean) =>
+      call<Ok>(on ? "PUT" : "DELETE", `/waitlist/${scheduleId}`),
   };
 }
 

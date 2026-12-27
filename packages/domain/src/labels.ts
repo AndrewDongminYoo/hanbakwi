@@ -27,7 +27,10 @@ export function birthBand(birthYear: number): string {
 }
 
 /** Tells the member what cancelling now will cost, before they confirm. */
-export function cancelWarning(kind: PenaltyKind | null, history: readonly Penalty[]): string | null {
+export function cancelWarning(
+  kind: PenaltyKind | null,
+  history: readonly Penalty[]
+): string | null {
   if (!kind) return null;
   const days = penaltyDays(kind, history.filter((p) => p.kind === kind).length + 1);
   return days === 0

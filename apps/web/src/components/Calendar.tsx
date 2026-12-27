@@ -1,6 +1,15 @@
 "use client";
 
-import { DAY, dayKey, kstDayNumber, kstParts, kstTime, MAX_DATE_PICKS, tapDate, type DatePick } from "@hanbakwi/domain";
+import {
+  DAY,
+  dayKey,
+  kstDayNumber,
+  kstParts,
+  kstTime,
+  MAX_DATE_PICKS,
+  tapDate,
+  type DatePick,
+} from "@hanbakwi/domain";
 import { useState } from "react";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -17,7 +26,15 @@ function monthDays(now: number, offset: number) {
   };
 }
 
-export function Calendar({ dates, now, onChange }: { dates: DatePick[]; now: number; onChange: (dates: DatePick[]) => void }) {
+export function Calendar({
+  dates,
+  now,
+  onChange,
+}: {
+  dates: DatePick[];
+  now: number;
+  onChange: (dates: DatePick[]) => void;
+}) {
   const [mode, setMode] = useState<"day" | "range">("day");
   const [pending, setPending] = useState<string | null>(null);
   const today = kstDayNumber(now);
@@ -30,7 +47,15 @@ export function Calendar({ dates, now, onChange }: { dates: DatePick[]; now: num
     <div>
       <div className="segments">
         {(["day", "range"] as const).map((m) => (
-          <button aria-pressed={mode === m} key={m} onClick={() => { setMode(m); setPending(null); }} type="button">
+          <button
+            aria-pressed={mode === m}
+            key={m}
+            onClick={() => {
+              setMode(m);
+              setPending(null);
+            }}
+            type="button"
+          >
             {m === "day" ? "하루씩" : "기간으로"}
           </button>
         ))}
@@ -42,13 +67,26 @@ export function Calendar({ dates, now, onChange }: { dates: DatePick[]; now: num
             <div key={offset}>
               <h3>{month.title}</h3>
               <div className="days">
-                {WEEKDAYS.map((w) => <span className="muted" key={w}>{w}</span>)}
-                {Array.from({ length: month.lead }, (_, i) => <span key={`lead-${i}`} />)}
+                {WEEKDAYS.map((w) => (
+                  <span className="muted" key={w}>
+                    {w}
+                  </span>
+                ))}
+                {Array.from({ length: month.lead }, (_, i) => (
+                  <span key={`lead-${i}`} />
+                ))}
                 {month.days.map((n) => {
                   const key = dayKey(kstTime(n));
                   const on = pending === key || dates.some((d) => d.from <= key && key <= d.to);
                   return (
-                    <button aria-label={key} aria-pressed={on} disabled={n < today} key={key} onClick={() => tap(key)} type="button">
+                    <button
+                      aria-label={key}
+                      aria-pressed={on}
+                      disabled={n < today}
+                      key={key}
+                      onClick={() => tap(key)}
+                      type="button"
+                    >
                       {kstParts(kstTime(n)).day}
                     </button>
                   );
@@ -59,7 +97,9 @@ export function Calendar({ dates, now, onChange }: { dates: DatePick[]; now: num
         })}
       </div>
       <p className="hint">
-        {pending ? "끝나는 날을 골라 주세요." : `하루 또는 기간을 최대 ${MAX_DATE_PICKS}개까지 고를 수 있어요.`}
+        {pending
+          ? "끝나는 날을 골라 주세요."
+          : `하루 또는 기간을 최대 ${MAX_DATE_PICKS}개까지 고를 수 있어요.`}
       </p>
     </div>
   );

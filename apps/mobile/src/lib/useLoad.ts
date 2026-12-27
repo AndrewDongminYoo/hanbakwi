@@ -19,7 +19,11 @@ export function useLoad<T>(load: () => Promise<T>) {
       if (id === latest.current) setError(errorMessage(e));
     }
   }, [load]);
-  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload])
+  );
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await reload();

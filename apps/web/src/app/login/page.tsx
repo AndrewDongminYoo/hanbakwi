@@ -14,5 +14,10 @@ function safeNext(value: unknown): string {
 export default async function Page({ searchParams }: PageProps<"/login">) {
   const next = safeNext((await searchParams).next);
   if ((await pageContext()).user) redirect(next);
-  return <div className="split"><LoginForm next={next} /><TableArt id="login-2" /></div>;
+  return (
+    <div className="split">
+      <LoginForm next={next} />
+      <TableArt id="login-2" />
+    </div>
+  );
 }

@@ -38,7 +38,12 @@ export interface Restriction {
  * starts where the previous one ends.
  */
 export function restrictionAt(penalties: readonly Penalty[], now: number): Restriction {
-  const counts: Record<PenaltyKind, number> = { late: 0, lateCancel: 0, noShow: 0, sameDayCancel: 0 };
+  const counts: Record<PenaltyKind, number> = {
+    late: 0,
+    lateCancel: 0,
+    noShow: 0,
+    sameDayCancel: 0,
+  };
   let until = 0;
   for (const p of [...penalties].sort((a, b) => a.at - b.at)) {
     if (p.at > now) break;

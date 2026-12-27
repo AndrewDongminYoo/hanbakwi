@@ -13,7 +13,14 @@ export default function Recommend() {
         <NavRow href="/bookmarks" label="찜한 모임" note="관심 있어 저장한 모임" />
         <NavRow href="/waitlist" label="대기 등록" note="자리가 나면 알려드려요" />
       </View>
-      <Status empty={!!data && data.promo.length + data.closing.length === 0 && "지금은 추천할 모임이 없어요."} error={error} loading={!data} onRetry={reload} />
+      <Status
+        empty={
+          !!data && data.promo.length + data.closing.length === 0 && "지금은 추천할 모임이 없어요."
+        }
+        error={error}
+        loading={!data}
+        onRetry={reload}
+      />
       {data && (
         <>
           <CardRail bookmarkedIds={data.bookmarkedIds} cards={data.promo} title="할인 중" />

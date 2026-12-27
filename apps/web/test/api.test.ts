@@ -343,3 +343,17 @@ test("a revoked inviter coupon is not turned into credit by a partial refund", a
   assert.equal((await a.call("POST", `/orders/${spent.id}/cancel`, inviter, now?.cancel)).status, 200);
   assert.equal((await a.me(inviter)).credit, 0);
 });
+
+test("settling a meetup with both the friend and the inviter does not bring the reward back", async () => {
+  const a = app();
+  const [inviter, friend] = [await a.join(1, "female"), await a.join(2, "female")];
+  await a.call("POST", "/invite", friend, { code: (await a.me(inviter)).inviteCode });
+  const small = await a.onDay(friend, 2, "m15");
+  await a.buy(friend, small.id);
+  const reward = (await a.me(inviter)).coupons.find((c) => c.percent === 20);
+  assert.equal((await a.buy(inviter, small.id, { couponId: reward?.id })).status, 200);
+  a.clock.now = kstTime(kstDayNumber(small.startsAt) - 1, 20);
+  const after = await a.me(inviter);
+  assert.equal((await a.call<OrderView[]>("GET", "/orders", inviter)).data.find((o) => o.scheduleId === small.id)?.status, "meetupCancelled");
+  assert.deepEqual(after.coupons.map((c) => c.percent), [10]);
+});

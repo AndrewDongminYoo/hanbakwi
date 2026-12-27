@@ -118,7 +118,7 @@ export function settle(db: Db, now: number): void {
       run(db, "UPDATE schedules SET state = ? WHERE id = ?", state, s.id);
       for (const o of all<OrderRow>(db, `${ORDER_SQL} WHERE o.schedule_id = ? AND o.status = 'paid'`, s.id)) {
         if (state === "cancelled") {
-          refund(db, o, "meetupCancelled", 100, now);
+          refund(db, o.id, "meetupCancelled", 100, now);
           notify(db, o.user_id, `${title} 모임이 인원 부족으로 취소되어 전액 환불했어요.`, s.meetupId, now);
         } else {
           notify(db, o.user_id, `${title} 모임이 확정됐어요. 내 신청에서 장소를 확인해 주세요.`, s.meetupId, now);
@@ -357,7 +357,10 @@ function rewardInviter(db: Db, user: User, orderId: string, now: number): void {
   notify(db, row.inviter, `초대한 친구가 모임을 신청해서 ${INVITE_PERCENT}% 쿠폰을 드렸어요.`, null, now);
 }
 
-function refund(db: Db, o: OrderRow, status: OrderStatus, percent: number, now: number): void {
+function refund(db: Db, orderId: string, status: OrderStatus, percent: number, now: number): void {
+  // Read the order here: an earlier refund in the same settlement may have revoked its coupon.
+  const o = one<OrderRow>(db, `${ORDER_SQL} WHERE o.id = ?`, orderId);
+  if (!o) throw notFound("신청 내역을");
   const amount = refundOf(o, percent);
   run(db, "UPDATE orders SET status = ?, refund_cash = ?, refund_credit = ? WHERE id = ?", status, amount.cash, amount.credit, o.id);
   addCredit(db, o.user_id, amount.credit, o.id, now);
@@ -395,7 +398,7 @@ export function cancelOrder(db: Db, user: User, id: string, expected: { cash: nu
       throw new ApiError(409, "refundChanged", "환불 금액이 바뀌었어요. 다시 확인해 주세요.");
     }
     const before = loadSchedule(db, o.schedule_id, now);
-    refund(db, o, "cancelled", percent, now);
+    refund(db, o.id, "cancelled", percent, now);
     const penalty = cancelPenalty(o.starts_at, now);
     if (penalty) run(db, "INSERT INTO penalties (user_id, kind, at) VALUES (?, ?, ?)", user.id, penalty, now);
     announceSeat(db, before, user.gender, now);

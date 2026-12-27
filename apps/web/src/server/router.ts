@@ -1,0 +1,128 @@
+import { ApiError, parseFilter, type IdentityInput } from "@hanbakwi/domain";
+import { logout, requestCode, SESSION_COOKIE, SESSION_DAYS, userByToken, verifyCode, type User } from "./auth.ts";
+import type { Db } from "./db.ts";
+import * as service from "./service.ts";
+
+interface Context {
+  body: Record<string, unknown>;
+  db: Db;
+  now: number;
+  params: string[];
+  request: Request;
+  token: string | null;
+  url: URL;
+  user: User | null;
+}
+
+type Handler = (c: Context) => unknown;
+
+const bad = () => new ApiError(400, "badRequest", "요청 내용을 확인해 주세요.");
+function text(value: unknown): string {
+  if (typeof value !== "string" || value.length > 200) throw bad();
+  return value;
+}
+function amount(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) throw bad();
+  return value;
+}
+function texts(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > 20) throw bad();
+  return value.map(text);
+}
+function identity(value: unknown): IdentityInput | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "object") throw bad();
+  const v = value as Record<string, unknown>;
+  const gender = text(v.gender);
+  if (gender !== "male" && gender !== "female") throw bad();
+  return { birthDate: text(v.birthDate), gender, jobGroup: text(v.jobGroup), name: text(v.name) };
+}
+const quoteInput = (body: Record<string, unknown>) => ({
+  couponId: body.couponId === null ? null : text(body.couponId),
+  scheduleId: text(body.scheduleId),
+  useCredit: body.useCredit === true,
+});
+
+function member(c: Context): User {
+  if (!c.user) throw new ApiError(401, "signInRequired", "로그인이 필요해요.");
+  return c.user;
+}
+const id = (c: Context) => c.params[0] ?? "";
+const done = { ok: true };
+
+const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
+  ["DELETE", /^\/bookmarks\/([\w-]+)$/, (c) => (service.setBookmark(c.db, member(c), id(c), false), done)],
+  ["DELETE", /^\/waitlist\/([\w-]+)$/, (c) => (service.setWaitlist(c.db, member(c), id(c), false, c.now), done)],
+  ["GET", /^\/bookmarks$/, (c) => service.listBookmarks(c.db, member(c), c.now)],
+  ["GET", /^\/home$/, (c) => service.home(c.db, c.user, c.now)],
+  ["GET", /^\/matches$/, (c) => service.listMatches(c.db, member(c), c.now)],
+  ["GET", /^\/me$/, (c) => (c.user ? service.me(c.db, c.user, c.now) : null)],
+  ["GET", /^\/meetups$/, (c) => service.listMeetups(c.db, c.user, parseFilter(c.url.searchParams), c.now)],
+  ["GET", /^\/meetups\/([\w-]+)$/, (c) => service.meetupDetail(c.db, c.user, id(c), c.now)],
+  ["GET", /^\/orders$/, (c) => service.listOrders(c.db, member(c), c.now)],
+  ["GET", /^\/recommendations$/, (c) => service.recommendations(c.db, c.user, c.now)],
+  ["GET", /^\/reviews$/, (c) => service.listReviews(c.db)],
+  ["GET", /^\/schedules\/([\w-]+)\/roster$/, (c) => (member(c), service.roster(c.db, id(c), c.now))],
+  ["GET", /^\/waitlist$/, (c) => service.listWaitlist(c.db, member(c), c.now)],
+  ["POST", /^\/auth\/logout$/, (c) => (logout(c.db, c.token), done)],
+  ["POST", /^\/auth\/request$/, (c) => requestCode(c.db, text(c.body.phone), c.now)],
+  ["POST", /^\/auth\/verify$/, (c) => verifyCode(c.db, { code: text(c.body.code), identity: identity(c.body.identity), phone: text(c.body.phone) }, c.now)],
+  ["POST", /^\/invite$/, (c) => (service.registerInvite(c.db, member(c), text(c.body.code)), done)],
+  ["POST", /^\/matches\/([\w-]+)\/picks$/, (c) => service.submitPicks(c.db, member(c), id(c), texts(c.body.ids), c.now)],
+  ["POST", /^\/orders$/, (c) => service.createOrder(c.db, member(c), { ...quoteInput(c.body), consents: texts(c.body.consents), expectedCash: amount(c.body.expectedCash) }, c.now)],
+  ["POST", /^\/orders\/([\w-]+)\/cancel$/, (c) => service.cancelOrder(c.db, member(c), id(c), { cash: amount(c.body.cash), credit: amount(c.body.credit) }, c.now)],
+  ["POST", /^\/orders\/([\w-]+)\/change$/, (c) => service.changeOrder(c.db, member(c), id(c), { credit: amount(c.body.credit) }, c.now)],
+  ["POST", /^\/quote$/, (c) => service.quote(c.db, member(c), quoteInput(c.body), c.now)],
+  ["PUT", /^\/bookmarks\/([\w-]+)$/, (c) => (service.setBookmark(c.db, member(c), id(c), true), done)],
+  ["PUT", /^\/waitlist\/([\w-]+)$/, (c) => (service.setWaitlist(c.db, member(c), id(c), true, c.now), done)],
+];
+
+function readToken(request: Request): string | null {
+  const bearer = request.headers.get("authorization")?.match(/^Bearer ([\w-]+)$/)?.[1];
+  if (bearer) return bearer;
+  return request.headers.get("cookie")?.match(new RegExp(`(?:^|; )${SESSION_COOKIE}=([\\w-]+)`))?.[1] ?? null;
+}
+
+function sessionCookie(token: string, maxAge: number, secure: boolean): string {
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+}
+
+export async function handle(request: Request, db: Db, now: number): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/^\/api/, "");
+  try {
+    for (const [method, pattern, handler] of ROUTES) {
+      const match = method === request.method ? pattern.exec(path) : null;
+      if (!match) continue;
+      let body: Record<string, unknown> = {};
+      if (method === "POST") {
+        // Browsers cannot send this type across sites without a CORS check.
+        if (!request.headers.get("content-type")?.startsWith("application/json")) throw new ApiError(415, "contentType", "요청 형식을 확인해 주세요.");
+        const parsed: unknown = await request.json().catch(() => null);
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw bad();
+        body = parsed as Record<string, unknown>;
+      }
+      service.settle(db, now);
+      const token = readToken(request);
+      const context: Context = { body, db, now, params: match.slice(1), request, token, url, user: userByToken(db, token, now) };
+      const result = handler(context);
+      const headers = new Headers({ "cache-control": "no-store" });
+      const secure = url.protocol === "https:";
+      if (path === "/auth/logout") headers.append("set-cookie", sessionCookie("", 0, secure));
+      if (path === "/auth/verify") {
+        const login = result as ReturnType<typeof verifyCode>;
+        // Native apps keep the token. Browsers only ever get an HttpOnly cookie.
+        if (login.token && request.headers.get("x-client") !== "native") {
+          headers.append("set-cookie", sessionCookie(login.token, SESSION_DAYS * 86_400, secure));
+          return Response.json({ ...login, token: null }, { headers });
+        }
+      }
+      return Response.json(result, { headers });
+    }
+    throw new ApiError(404, "notFound", "찾을 수 없는 주소예요.");
+  } catch (error) {
+    if (error instanceof ApiError) return Response.json({ code: error.code, message: error.message }, { status: error.status });
+    console.error(error);
+    return Response.json({ code: "internal", message: "문제가 생겼어요. 잠시 후 다시 시도해 주세요." }, { status: 500 });
+  }
+}

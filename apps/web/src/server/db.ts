@@ -1,0 +1,82 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { seed } from "./seed.ts";
+
+export type Db = DatabaseSync;
+
+const SCHEMA = `
+CREATE TABLE users (
+  id TEXT PRIMARY KEY, phone TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+  birth_year INTEGER NOT NULL, gender TEXT NOT NULL CHECK (gender IN ('male','female')),
+  job_group TEXT NOT NULL, invite_code TEXT NOT NULL UNIQUE, invited_by TEXT REFERENCES users(id),
+  invite_rewarded INTEGER NOT NULL DEFAULT 0, npc INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE login_codes (phone TEXT PRIMARY KEY, code TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires_at INTEGER NOT NULL);
+CREATE TABLE meetups (
+  id TEXT PRIMARY KEY, program_id TEXT NOT NULL, region_id TEXT NOT NULL, title TEXT NOT NULL,
+  summary TEXT NOT NULL, about TEXT NOT NULL, includes TEXT NOT NULL, duration_minutes INTEGER NOT NULL
+);
+CREATE TABLE schedules (
+  id TEXT PRIMARY KEY, meetup_id TEXT NOT NULL REFERENCES meetups(id), starts_at INTEGER NOT NULL,
+  state TEXT NOT NULL DEFAULT 'open', venue TEXT NOT NULL,
+  list_male INTEGER NOT NULL, list_female INTEGER NOT NULL,
+  sale_male INTEGER, sale_female INTEGER, early_male INTEGER, early_female INTEGER,
+  cap_male INTEGER NOT NULL, cap_female INTEGER NOT NULL,
+  born_male_from INTEGER, born_male_to INTEGER, born_female_from INTEGER, born_female_to INTEGER
+);
+CREATE INDEX schedules_start ON schedules (starts_at);
+CREATE TABLE orders (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), schedule_id TEXT NOT NULL REFERENCES schedules(id),
+  status TEXT NOT NULL DEFAULT 'paid', price INTEGER NOT NULL, coupon_discount INTEGER NOT NULL,
+  credit_used INTEGER NOT NULL, cash INTEGER NOT NULL, refund_cash INTEGER, refund_credit INTEGER, created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX one_active_order ON orders (user_id, schedule_id) WHERE status = 'paid';
+CREATE INDEX orders_schedule ON orders (schedule_id, status);
+CREATE TABLE coupons (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), label TEXT NOT NULL, percent INTEGER NOT NULL, order_id TEXT REFERENCES orders(id));
+CREATE TABLE credits (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), amount INTEGER NOT NULL, order_id TEXT REFERENCES orders(id), created_at INTEGER NOT NULL);
+CREATE TABLE penalties (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE bookmarks (user_id TEXT NOT NULL REFERENCES users(id), meetup_id TEXT NOT NULL REFERENCES meetups(id), PRIMARY KEY (user_id, meetup_id));
+CREATE TABLE waitlist (user_id TEXT NOT NULL REFERENCES users(id), schedule_id TEXT NOT NULL REFERENCES schedules(id), PRIMARY KEY (user_id, schedule_id));
+CREATE TABLE notifications (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), text TEXT NOT NULL, meetup_id TEXT, created_at INTEGER NOT NULL);
+CREATE TABLE picks (schedule_id TEXT NOT NULL REFERENCES schedules(id), from_user TEXT NOT NULL REFERENCES users(id), to_user TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (schedule_id, from_user, to_user));
+CREATE TABLE pick_submissions (schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (schedule_id, user_id));
+CREATE TABLE reviews (id TEXT PRIMARY KEY, meetup_id TEXT NOT NULL REFERENCES meetups(id), author TEXT NOT NULL, rating INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
+`;
+
+export function openDb(path: string, now: number): Db {
+  const db = new DatabaseSync(path);
+  db.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
+  transaction(db, () => {
+    const ready = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'users'").get();
+    if (ready) return;
+    db.exec(SCHEMA);
+    seed(db, now);
+  });
+  return db;
+}
+
+export function transaction<T>(db: Db, run: () => T): T {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = run();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+const holder = globalThis as typeof globalThis & { hanbakwiDb?: Db };
+
+/** One connection per process. It survives hot reloads through `globalThis`. */
+export function getDb(): Db {
+  if (!holder.hanbakwiDb) {
+    const dir = join(process.cwd(), ".data");
+    mkdirSync(dir, { recursive: true });
+    holder.hanbakwiDb = openDb(join(dir, "hanbakwi.db"), Date.now());
+  }
+  return holder.hanbakwiDb;
+}

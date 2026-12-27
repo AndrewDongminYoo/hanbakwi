@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request: {}
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# A new push cancels the older run of the same pull request.
+# Runs on main get their own group, so they never cancel each other.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Type-check, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The pnpm version comes from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      # Type checks do not show that Metro can bundle the app.
+      - name: Bundle the app for iOS and Android
+        run: pnpm --filter @hanbakwi/mobile exec expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/export"
+
+  trunk:
+    name: Trunk
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: trunk-io/trunk-action/setup@e1234e67a86010d61ddac8d8ebf4b783e2ffd2fa # v2.0.0
+      - name: Add the Trunk launcher to PATH
+        run: dirname "$TRUNK_PATH" >> "$GITHUB_PATH"
+      - run: trunk install
+      # A new upstream action release must not fail unrelated work. The pin check still runs.
+      - name: Turn off the pinact upgrade report
+        run: |
+          cat > .trunk/user.yaml <<'EOF'
+          version: 0.1
+          lint:
+            enabled:
+              - pinact@5.0.2:
+                  commands: [lint]
+          EOF
+      - run: trunk check --all --no-fix --ci
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

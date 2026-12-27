@@ -328,3 +328,18 @@ test("a used inviter coupon does not come back after the friend's order was full
   assert.equal((await a.call("POST", `/orders/${spent.id}/cancel`, inviter, now?.cancel)).status, 200);
   assert.deepEqual((await a.me(inviter)).coupons.map((c) => c.percent), [10]);
 });
+
+test("a revoked inviter coupon is not turned into credit by a partial refund", async () => {
+  const a = app();
+  const [inviter, friend] = [await a.join(1, "female"), await a.join(2, "female")];
+  await a.call("POST", "/invite", friend, { code: (await a.me(inviter)).inviteCode });
+  const earning = (await a.buy(friend, (await a.onDay(friend, 14)).id)).data;
+  const reward = (await a.me(inviter)).coupons.find((c) => c.percent === 20);
+  const spent = (await a.buy(inviter, (await a.onDay(inviter, 7)).id, { couponId: reward?.id })).data;
+  assert.ok((spent.cancel?.credit ?? 0) > 0);
+  await a.call("POST", `/orders/${earning.id}/cancel`, friend, earning.cancel);
+  const now = (await a.call<OrderView[]>("GET", "/orders", inviter)).data.find((o) => o.id === spent.id);
+  assert.deepEqual([now?.cancel?.cash, now?.cancel?.credit], [spent.cancel?.cash, 0]);
+  assert.equal((await a.call("POST", `/orders/${spent.id}/cancel`, inviter, now?.cancel)).status, 200);
+  assert.equal((await a.me(inviter)).credit, 0);
+});

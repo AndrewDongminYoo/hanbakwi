@@ -281,14 +281,16 @@ const ORDER_SQL = `SELECT o.*, EXISTS (SELECT 1 FROM coupons c WHERE c.order_id 
   FROM orders o JOIN schedules s ON s.id = o.schedule_id JOIN meetups m ON m.id = s.meetup_id`;
 
 const paymentOf = (o: OrderRow): Payment => ({ cash: o.cash, couponDiscount: o.coupon_discount, creditUsed: o.credit_used, price: o.price });
+/** The refund for an order. A revoked coupon is worth nothing in any refund window. */
+const refundOf = (o: OrderRow, percent: number) =>
+  quoteRefund({ ...paymentOf(o), couponDiscount: o.coupon_revoked ? 0 : o.coupon_discount }, percent);
 const hasActiveOrder = (db: Db, user: User, scheduleId: string) =>
   one(db, "SELECT 1 FROM orders WHERE user_id = ? AND schedule_id = ? AND status = 'paid'", user.id, scheduleId) !== undefined;
 
 function toOrderView(o: OrderRow, penalties: readonly Penalty[], now: number): OrderView {
   const active = o.status === "paid" && o.starts_at > now;
-  const cancel = active ? quoteRefund(paymentOf(o), refundPercent(o.starts_at, now)) : null;
   return {
-    cancel: cancel && { ...cancel, restoresCoupon: cancel.restoresCoupon && !o.coupon_revoked },
+    cancel: active ? refundOf(o, refundPercent(o.starts_at, now)) : null,
     cancelWarning: active ? cancelWarning(cancelPenalty(o.starts_at, now), penalties) : null,
     changeCredit: active && canChange(o.starts_at, now) ? changeCredit(paymentOf(o)) : null,
     id: o.id,
@@ -356,13 +358,10 @@ function rewardInviter(db: Db, user: User, orderId: string, now: number): void {
 }
 
 function refund(db: Db, o: OrderRow, status: OrderStatus, percent: number, now: number): void {
-  const amount = quoteRefund(paymentOf(o), percent);
+  const amount = refundOf(o, percent);
   run(db, "UPDATE orders SET status = ?, refund_cash = ?, refund_credit = ? WHERE id = ?", status, amount.cash, amount.credit, o.id);
   addCredit(db, o.user_id, amount.credit, o.id, now);
-  if (amount.restoresCoupon) {
-    run(db, "DELETE FROM coupons WHERE order_id = ? AND revoked = 1", o.id);
-    run(db, "UPDATE coupons SET order_id = NULL WHERE order_id = ?", o.id);
-  }
+  if (amount.restoresCoupon) run(db, "UPDATE coupons SET order_id = NULL WHERE order_id = ?", o.id);
   if (percent === 100) {
     // The friend paid nothing in the end, so an unused reward goes back and can be earned again.
     const revoked = run(db, "DELETE FROM coupons WHERE earned_by_order = ? AND order_id IS NULL", o.id);
@@ -391,7 +390,7 @@ export function cancelOrder(db: Db, user: User, id: string, expected: { cash: nu
     const o = loadOrder(db, user, id);
     requireActive(o, now);
     const percent = refundPercent(o.starts_at, now);
-    const amount = quoteRefund(paymentOf(o), percent);
+    const amount = refundOf(o, percent);
     if (amount.cash !== expected.cash || amount.credit !== expected.credit) {
       throw new ApiError(409, "refundChanged", "환불 금액이 바뀌었어요. 다시 확인해 주세요.");
     }

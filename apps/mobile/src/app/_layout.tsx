@@ -3,6 +3,9 @@ import { StatusBar } from "expo-status-bar";
 import { colors } from "@/components/ui";
 import { SessionProvider } from "@/lib/session";
 
+/** A link that starts the app still gets the tabs below it, so there is a way back. */
+export const unstable_settings = { anchor: "(tabs)" };
+
 export default function Layout() {
   return (
     <SessionProvider>

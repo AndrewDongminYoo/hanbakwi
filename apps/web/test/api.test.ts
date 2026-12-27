@@ -289,3 +289,42 @@ test("bookmarks use the member's own price and keep meetups that are sold out fo
   assert.deepEqual([items.find((m) => m.id === "m12")?.price, items.find((m) => m.id === "m12")?.soldOut], [30000, ["male"]]);
   assert.ok((await a.call<MeetupDetail>("GET", "/meetups/m02", token)).data.bookmarkedIds.includes("m01"));
 });
+
+test("a full refund of the friend's first order takes back the unused inviter coupon", async () => {
+  const a = app();
+  const [inviter, friend] = [await a.join(1), await a.join(2, "female")];
+  await a.call("POST", "/invite", friend, { code: (await a.me(inviter)).inviteCode });
+  const s = await a.onDay(friend, 14);
+  for (let i = 0; i < 2; i += 1) {
+    const order = (await a.buy(friend, s.id)).data;
+    assert.equal((await a.me(inviter)).coupons.length, 2);
+    await a.call("POST", `/orders/${order.id}/cancel`, friend, order.cancel);
+    assert.equal((await a.me(inviter)).coupons.length, 1);
+  }
+});
+
+test("login is refused unless the demo mode is switched on", async () => {
+  const saved = process.env.DEMO_AUTH;
+  delete process.env.DEMO_AUTH;
+  try {
+    assert.equal((await app().call("POST", "/auth/request", null, { phone: "01099998888" })).status, 503);
+  } finally {
+    process.env.DEMO_AUTH = saved;
+  }
+});
+
+test("a used inviter coupon does not come back after the friend's order was fully refunded", async () => {
+  const a = app();
+  const [inviter, friend] = [await a.join(1, "female"), await a.join(2, "female")];
+  await a.call("POST", "/invite", friend, { code: (await a.me(inviter)).inviteCode });
+  const s = await a.onDay(friend, 14);
+  const earning = (await a.buy(friend, s.id)).data;
+  const reward = (await a.me(inviter)).coupons.find((c) => c.percent === 20);
+  const spent = (await a.buy(inviter, s.id, { couponId: reward?.id })).data;
+  assert.equal(spent.cancel?.restoresCoupon, true);
+  await a.call("POST", `/orders/${earning.id}/cancel`, friend, earning.cancel);
+  const now = (await a.call<OrderView[]>("GET", "/orders", inviter)).data.find((o) => o.id === spent.id);
+  assert.equal(now?.cancel?.restoresCoupon, false);
+  assert.equal((await a.call("POST", `/orders/${spent.id}/cancel`, inviter, now?.cancel)).status, 200);
+  assert.deepEqual((await a.me(inviter)).coupons.map((c) => c.percent), [10]);
+});

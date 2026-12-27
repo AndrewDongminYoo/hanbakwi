@@ -25,11 +25,11 @@ const USER_COLUMNS = `id, name, phone, birth_year AS birthYear, gender, job_grou
 
 /**
  * There is no SMS or identity provider. The login code is returned to the
- * caller, so a production server refuses to start a login unless it is
- * explicitly run as a demo.
+ * caller, so anybody can sign in as anybody. Every server refuses to start a
+ * login unless it is explicitly run as a demo.
  */
 function requireDemo(): void {
-  if (process.env.NODE_ENV === "production" && process.env.DEMO_AUTH !== "1") {
+  if (process.env.DEMO_AUTH !== "1") {
     throw new ApiError(503, "authUnavailable", "로그인을 준비하고 있어요.");
   }
 }

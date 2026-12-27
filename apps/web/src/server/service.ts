@@ -217,8 +217,8 @@ export function me(db: Db, user: User, now: number): Me {
 
 const INVITE_PERCENT = 20;
 
-function giveCoupon(db: Db, userId: string, label: string, percent: number): void {
-  run(db, "INSERT INTO coupons (id, user_id, label, percent) VALUES (?, ?, ?, ?)", randomUUID(), userId, label, percent);
+function giveCoupon(db: Db, userId: string, label: string, percent: number, earnedByOrder: string | null = null): void {
+  run(db, "INSERT INTO coupons (id, user_id, label, percent, earned_by_order) VALUES (?, ?, ?, ?, ?)", randomUUID(), userId, label, percent, earnedByOrder);
 }
 
 /** The friend gets a coupon now. The inviter gets one after the friend first pays. */
@@ -274,10 +274,10 @@ export function listWaitlist(db: Db, user: User, now: number): WaitlistItem[] {
 interface OrderRow {
   id: string; user_id: string; schedule_id: string; status: OrderStatus; price: number; coupon_discount: number; credit_used: number;
   cash: number; refund_cash: number | null; refund_credit: number | null; meetup_id: string; title: string; region_id: string;
-  starts_at: number; schedule_state: ScheduleState; venue: string;
+  starts_at: number; schedule_state: ScheduleState; venue: string; coupon_revoked: number;
 }
 
-const ORDER_SQL = `SELECT o.*, s.meetup_id, s.starts_at, s.state AS schedule_state, s.venue, m.title, m.region_id
+const ORDER_SQL = `SELECT o.*, EXISTS (SELECT 1 FROM coupons c WHERE c.order_id = o.id AND c.revoked = 1) AS coupon_revoked, s.meetup_id, s.starts_at, s.state AS schedule_state, s.venue, m.title, m.region_id
   FROM orders o JOIN schedules s ON s.id = o.schedule_id JOIN meetups m ON m.id = s.meetup_id`;
 
 const paymentOf = (o: OrderRow): Payment => ({ cash: o.cash, couponDiscount: o.coupon_discount, creditUsed: o.credit_used, price: o.price });
@@ -286,8 +286,9 @@ const hasActiveOrder = (db: Db, user: User, scheduleId: string) =>
 
 function toOrderView(o: OrderRow, penalties: readonly Penalty[], now: number): OrderView {
   const active = o.status === "paid" && o.starts_at > now;
+  const cancel = active ? quoteRefund(paymentOf(o), refundPercent(o.starts_at, now)) : null;
   return {
-    cancel: active ? quoteRefund(paymentOf(o), refundPercent(o.starts_at, now)) : null,
+    cancel: cancel && { ...cancel, restoresCoupon: cancel.restoresCoupon && !o.coupon_revoked },
     cancelWarning: active ? cancelWarning(cancelPenalty(o.starts_at, now), penalties) : null,
     changeCredit: active && canChange(o.starts_at, now) ? changeCredit(paymentOf(o)) : null,
     id: o.id,
@@ -342,15 +343,15 @@ export function createOrder(db: Db, user: User, input: QuoteInput & { consents: 
     if (s.state === "confirmed") {
       notify(db, user.id, `${loadMeetup(db, s.meetupId).title} 모임이 확정됐어요. 내 신청에서 장소를 확인해 주세요.`, s.meetupId, now);
     }
-    rewardInviter(db, user, now);
+    rewardInviter(db, user, id, now);
     return toOrderView(loadOrder(db, user, id), [], now);
   });
 }
 
-function rewardInviter(db: Db, user: User, now: number): void {
+function rewardInviter(db: Db, user: User, orderId: string, now: number): void {
   const row = one<{ inviter: string }>(db, "UPDATE users SET invite_rewarded = 1 WHERE id = ? AND invited_by IS NOT NULL AND invite_rewarded = 0 RETURNING invited_by AS inviter", user.id);
   if (!row) return;
-  giveCoupon(db, row.inviter, "친구 초대 감사 할인", INVITE_PERCENT);
+  giveCoupon(db, row.inviter, "친구 초대 감사 할인", INVITE_PERCENT, orderId);
   notify(db, row.inviter, `초대한 친구가 모임을 신청해서 ${INVITE_PERCENT}% 쿠폰을 드렸어요.`, null, now);
 }
 
@@ -358,7 +359,17 @@ function refund(db: Db, o: OrderRow, status: OrderStatus, percent: number, now: 
   const amount = quoteRefund(paymentOf(o), percent);
   run(db, "UPDATE orders SET status = ?, refund_cash = ?, refund_credit = ? WHERE id = ?", status, amount.cash, amount.credit, o.id);
   addCredit(db, o.user_id, amount.credit, o.id, now);
-  if (amount.restoresCoupon) run(db, "UPDATE coupons SET order_id = NULL WHERE order_id = ?", o.id);
+  if (amount.restoresCoupon) {
+    run(db, "DELETE FROM coupons WHERE order_id = ? AND revoked = 1", o.id);
+    run(db, "UPDATE coupons SET order_id = NULL WHERE order_id = ?", o.id);
+  }
+  if (percent === 100) {
+    // The friend paid nothing in the end, so an unused reward goes back and can be earned again.
+    const revoked = run(db, "DELETE FROM coupons WHERE earned_by_order = ? AND order_id IS NULL", o.id);
+    // A reward already in use keeps its discount, but a later refund must not bring it back.
+    run(db, "UPDATE coupons SET revoked = 1 WHERE earned_by_order = ?", o.id);
+    if (revoked.changes > 0) run(db, "UPDATE users SET invite_rewarded = 0 WHERE id = ?", o.user_id);
+  }
 }
 
 function requireActive(o: OrderRow, now: number): void {

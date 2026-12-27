@@ -5,7 +5,7 @@ import { handle } from "../../../server/router.ts";
 const PREVIEW_ORIGIN = "http://localhost:8081";
 
 function withCors(request: Request, response: Response): Response {
-  if (process.env.DEMO_AUTH !== "1" && process.env.NODE_ENV === "production") return response;
+  if (process.env.DEMO_AUTH !== "1") return response;
   if (request.headers.get("origin") !== PREVIEW_ORIGIN) return response;
   response.headers.set("access-control-allow-origin", PREVIEW_ORIGIN);
   response.headers.set("access-control-allow-headers", "authorization, content-type, x-client");

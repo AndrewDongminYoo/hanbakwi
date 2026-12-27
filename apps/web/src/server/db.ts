@@ -34,7 +34,7 @@ CREATE TABLE orders (
 );
 CREATE UNIQUE INDEX one_active_order ON orders (user_id, schedule_id) WHERE status = 'paid';
 CREATE INDEX orders_schedule ON orders (schedule_id, status);
-CREATE TABLE coupons (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), label TEXT NOT NULL, percent INTEGER NOT NULL, order_id TEXT REFERENCES orders(id));
+CREATE TABLE coupons (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), label TEXT NOT NULL, percent INTEGER NOT NULL, order_id TEXT REFERENCES orders(id), earned_by_order TEXT REFERENCES orders(id), revoked INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE credits (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), amount INTEGER NOT NULL, order_id TEXT REFERENCES orders(id), created_at INTEGER NOT NULL);
 CREATE TABLE penalties (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE bookmarks (user_id TEXT NOT NULL REFERENCES users(id), meetup_id TEXT NOT NULL REFERENCES meetups(id), PRIMARY KEY (user_id, meetup_id));

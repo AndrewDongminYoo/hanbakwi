@@ -30,7 +30,10 @@ The app finds the API on the computer that runs Metro, port 3000.
 Set `EXPO_PUBLIC_API_URL` to use another address.
 
 The login screen shows the code because no message is sent.
-A production server refuses to log anybody in unless `DEMO_AUTH=1` is set, which `pnpm --filter @hanbakwi/web start` does.
+Anybody can sign in as anybody this way, so the server refuses every login unless `DEMO_AUTH=1` is set.
+`dev:web` sets it and listens on the local network, because the app needs to reach it.
+For a production build, `pnpm --filter @hanbakwi/web start:demo` sets it and listens on this computer only, and `start` leaves it off.
+Never set it on a public server.
 
 Sample dates are relative to the first start.
 To create them again, stop the server and run `pnpm --filter @hanbakwi/web reset-data`.
@@ -57,7 +60,7 @@ pnpm build
 | No-show, late   | 30 days, then 90. Late: 7, 14 and 21 days from the third time, permanent from the sixth. Rules only, no check-in screen. |
 | Waitlist        | Everybody waiting is told together. The first to pay gets the seat.                                                      |
 | Attendee list   | Birth-year band and job group only, for members, refreshed daily at 20:00.                                               |
-| Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment.                                      |
+| Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back. |
 | Matching        | App only. Contacts are shown only when two people picked each other.                                                     |
 
 These values were chosen for the demo: at most 3 picks, a 24-hour pick window, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.

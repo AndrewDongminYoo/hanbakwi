@@ -36,7 +36,7 @@ export function OrderActions({ order }: { order: OrderView }) {
       <button className="button light" onClick={() => setOpen("cancel")} type="button">신청 취소하기</button>
       {open === "cancel" && (
         <Sheet onClose={() => setOpen(null)} title="신청을 취소할까요?">
-          <p>지금 취소하면 {cancel.percent}%를 돌려받아요.</p>
+          <p>{cancel.percent > 0 ? `지금 취소하면 ${cancel.percent}%를 돌려받아요.` : "지금 취소하면 환불되지 않아요."}</p>
           <dl className="bill">
             <dt>결제 취소</dt><dd>{formatWon(cancel.cash)}</dd>
             <dt>금액권</dt><dd>{formatWon(cancel.credit)}</dd>

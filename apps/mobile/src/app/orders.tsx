@@ -67,7 +67,7 @@ function List() {
       <Sheet onClose={() => setOpen(null)} open={open?.kind === "cancel" && !!order?.cancel} title="신청을 취소할까요?">
         {order?.cancel && (
           <>
-            <T>지금 취소하면 {order.cancel.percent}%를 돌려받아요.</T>
+            <T>{order.cancel.percent > 0 ? `지금 취소하면 ${order.cancel.percent}%를 돌려받아요.` : "지금 취소하면 환불되지 않아요."}</T>
             <Bill rows={[["결제 취소", formatWon(order.cancel.cash)], ["금액권", formatWon(order.cancel.credit)], order.cancel.restoresCoupon && ["쿠폰", "다시 쓸 수 있어요"]]} />
             {order.cancelWarning && <T tone="warn">{order.cancelWarning}</T>}
             {actionError && <T tone="warn">{actionError}</T>}

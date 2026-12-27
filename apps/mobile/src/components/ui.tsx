@@ -74,6 +74,7 @@ export function Screen({ children, footer, onRefresh, refreshing = false, top = 
       <ScrollView
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh && <RefreshControl onRefresh={onRefresh} refreshing={refreshing} />}
       >

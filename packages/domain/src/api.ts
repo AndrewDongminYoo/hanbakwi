@@ -1,0 +1,211 @@
+import type { BlockReason, Payment, Refund } from "./booking.ts";
+import type { PickPhase } from "./matching.ts";
+import type { Restriction } from "./penalties.ts";
+import type { MeetupCard } from "./search.ts";
+import type { Coupon, Gender, Meetup, PerGender, ScheduleState } from "./types.ts";
+
+export interface Me {
+  id: string;
+  name: string;
+  birthYear: number;
+  gender: Gender;
+  jobGroup: string;
+  credit: number;
+  coupons: Coupon[];
+  inviteCode: string;
+  inviteUsed: boolean;
+  restriction: Restriction;
+  notifications: Array<{ id: number; text: string; meetupId: string | null; createdAt: number }>;
+}
+
+export interface Review {
+  id: string;
+  meetupId: string;
+  meetupTitle: string;
+  author: string;
+  rating: number;
+  text: string;
+  createdAt: number;
+}
+
+export interface ScheduleView {
+  id: string;
+  startsAt: number;
+  state: ScheduleState;
+  price: PerGender<number>;
+  listPrice: PerGender<number>;
+  birthYears: PerGender<readonly [number, number] | null>;
+  /** Exact count when few seats remain, otherwise null. */
+  lowSeats: PerGender<number | null>;
+  /** Null for visitors who are not signed in. */
+  block: BlockReason | null;
+  waitlisted: boolean;
+  earlyUntil: number | null;
+}
+
+export interface MeetupDetail {
+  meetup: Meetup;
+  bookmarked: boolean;
+  /** For the cards in `similar`. */
+  bookmarkedIds: string[];
+  schedules: ScheduleView[];
+  reviews: Review[];
+  similar: MeetupCard[];
+}
+
+export interface MeetupList {
+  items: MeetupCard[];
+  bookmarkedIds: string[];
+}
+
+export interface Home {
+  thisWeek: MeetupCard[];
+  nearby: MeetupCard[];
+  themed: MeetupCard[];
+  bookmarkedIds: string[];
+}
+
+export interface Recommendations {
+  promo: MeetupCard[];
+  closing: MeetupCard[];
+  bookmarkedIds: string[];
+}
+
+export interface Roster {
+  updatedAt: number;
+  people: Array<{ gender: Gender; birthBand: string; jobGroup: string }>;
+}
+
+export type OrderStatus = "cancelled" | "changed" | "meetupCancelled" | "paid";
+
+export interface OrderView {
+  id: string;
+  status: OrderStatus;
+  scheduleId: string;
+  meetupId: string;
+  title: string;
+  regionId: string;
+  startsAt: number;
+  scheduleState: ScheduleState;
+  /** Shown only after the meetup is confirmed. */
+  venue: string | null;
+  payment: Payment;
+  refunded: { cash: number; credit: number } | null;
+  /** What happens if the member cancels or changes now. Null when it is not possible. */
+  cancel: Refund | null;
+  cancelWarning: string | null;
+  changeCredit: number | null;
+}
+
+export interface WaitlistItem {
+  scheduleId: string;
+  meetupId: string;
+  title: string;
+  startsAt: number;
+  seatOpen: boolean;
+}
+
+export interface MatchPerson {
+  id: string;
+  seat: number;
+  birthBand: string;
+  jobGroup: string;
+  picked: boolean;
+  /** Only for mutual matches. */
+  contact: { name: string; phone: string } | null;
+}
+
+export interface MatchSession {
+  scheduleId: string;
+  title: string;
+  startsAt: number;
+  endsAt: number;
+  phase: PickPhase;
+  submitted: boolean;
+  people: MatchPerson[];
+}
+
+export interface IdentityInput {
+  name: string;
+  birthDate: string;
+  gender: Gender;
+  jobGroup: string;
+}
+
+export class ApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export interface ClientOptions {
+  baseUrl: string;
+  /** Bearer token for clients without cookies. */
+  getToken?: () => string | null;
+}
+
+export function createClient({ baseUrl, getToken }: ClientOptions) {
+  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = {};
+    if (body !== undefined) headers["content-type"] = "application/json";
+    if (getToken) headers["x-client"] = "native";
+    const token = getToken?.();
+    if (token) headers.authorization = `Bearer ${token}`;
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/api${path}`, {
+        body: body === undefined ? undefined : JSON.stringify(body),
+        headers,
+        method,
+      });
+    } catch {
+      throw new ApiError(0, "network", "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new ApiError(response.status, data?.code ?? "unknown", data?.message ?? "요청을 처리하지 못했어요.");
+    }
+    return data as T;
+  }
+  type Ok = { ok: true };
+  return {
+    bookmark: (meetupId: string, on: boolean) => call<Ok>(on ? "PUT" : "DELETE", `/bookmarks/${meetupId}`),
+    bookmarks: () => call<MeetupList>("GET", "/bookmarks"),
+    cancelOrder: (id: string, expected: { cash: number; credit: number }) =>
+      call<OrderView>("POST", `/orders/${id}/cancel`, expected),
+    changeOrder: (id: string, expected: { credit: number }) => call<OrderView>("POST", `/orders/${id}/change`, expected),
+    createOrder: (input: {
+      scheduleId: string;
+      couponId: string | null;
+      useCredit: boolean;
+      consents: string[];
+      expectedCash: number;
+    }) => call<OrderView>("POST", "/orders", input),
+    home: () => call<Home>("GET", "/home"),
+    logout: () => call<Ok>("POST", "/auth/logout", {}),
+    matches: () => call<MatchSession[]>("GET", "/matches"),
+    me: () => call<Me | null>("GET", "/me"),
+    meetup: (id: string) => call<MeetupDetail>("GET", `/meetups/${id}`),
+    meetups: (query: string) => call<MeetupList>("GET", `/meetups${query ? `?${query}` : ""}`),
+    orders: () => call<OrderView[]>("GET", "/orders"),
+    quote: (input: { scheduleId: string; couponId: string | null; useCredit: boolean }) =>
+      call<Payment>("POST", "/quote", input),
+    recommendations: () => call<Recommendations>("GET", "/recommendations"),
+    requestCode: (phone: string) => call<{ demoCode: string }>("POST", "/auth/request", { phone }),
+    registerInvite: (code: string) => call<Ok>("POST", "/invite", { code }),
+    reviews: () => call<Review[]>("GET", "/reviews"),
+    roster: (scheduleId: string) => call<Roster>("GET", `/schedules/${scheduleId}/roster`),
+    submitPicks: (scheduleId: string, ids: string[]) =>
+      call<MatchSession>("POST", `/matches/${scheduleId}/picks`, { ids }),
+    verify: (phone: string, code: string, identity?: IdentityInput) =>
+      call<{ needsSignup: boolean; token: string | null }>("POST", "/auth/verify", { code, identity, phone }),
+    waitlist: () => call<WaitlistItem[]>("GET", "/waitlist"),
+    waitlistToggle: (scheduleId: string, on: boolean) => call<Ok>(on ? "PUT" : "DELETE", `/waitlist/${scheduleId}`),
+  };
+}
+
+export type Client = ReturnType<typeof createClient>;

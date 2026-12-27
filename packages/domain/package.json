@@ -1,0 +1,12 @@
+{
+  "name": "@hanbakwi/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": { "@types/node": "^24.0.0", "typescript": "~6.0.3" }
+}

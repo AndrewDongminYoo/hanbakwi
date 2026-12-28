@@ -53,7 +53,7 @@ An old database stops the server with a message that names `reset-data`.
 Push needs a development build on a phone, an Expo project and, for Android, a Firebase project:
 
 1. Add an Android app `dev.hanbakwi.app` to the Firebase project and save its `google-services.json` in `apps/mobile`.
-2. Upload an FCM V1 service account key to the Expo project.
+2. Upload an FCM V1 service account key to the Expo project. The Android credentials of `dev.hanbakwi.app` there also need a keystore; without one, the push service answered `InvalidCredentials` although the key was uploaded.
 3. Put `EAS_PROJECT_ID` and `GOOGLE_SERVICES_FILE=./google-services.json` in `apps/mobile/.env.local`.
 4. Run `pnpm exec expo run:android --device` in `apps/mobile`.
 

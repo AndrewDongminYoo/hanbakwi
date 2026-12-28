@@ -421,7 +421,8 @@ test("push: 100 messages per request, and a failed request fails only its own", 
   }
 });
 
-test("push: tickets map to results in order", async () => {
+test("push: tickets map to results in order, and the reasons are logged", async (t) => {
+  const log = t.mock.method(console, "error", () => undefined);
   const sendPush = createSendPush(async () =>
     Response.json({
       data: [
@@ -432,5 +433,9 @@ test("push: tickets map to results in order", async () => {
     })
   );
   assert.deepEqual(await sendPush(messages.slice(0, 3)), ["accepted", "unregistered", "failed"]);
+  assert.deepEqual(log.mock.calls[0]?.arguments, [
+    "Push refused:",
+    "DeviceNotRegistered, MessageTooBig",
+  ]);
   assert.deepEqual(await sendPush([]), []);
 });

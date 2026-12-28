@@ -42,6 +42,11 @@ export function createSendPush(fetcher: typeof fetch): SendPush {
       });
       if (!response.ok) throw new Error(`The push service answered ${response.status}`);
       const { data } = (await response.json()) as { data: Ticket[] };
+      const refused = new Set(
+        data.flatMap((t) => (t.status === "ok" ? [] : (t.details?.error ?? "unknown")))
+      );
+      // The reason is about the setup, such as InvalidCredentials. It holds no token.
+      if (refused.size > 0) console.error("Push refused:", [...refused].join(", "));
       return batch.map((_, i) => toResult(data[i]));
     } catch (error) {
       console.error("Push request failed", error);

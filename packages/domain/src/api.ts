@@ -17,7 +17,14 @@ export interface Me {
   inviteCode: string;
   inviteUsed: boolean;
   restriction: Restriction;
-  notifications: Array<{ id: number; text: string; meetupId: string | null; createdAt: number }>;
+  notifications: Array<{
+    id: number;
+    text: string;
+    meetupId: string | null;
+    /** Set for an offer, which is valid for one date of the meetup. */
+    scheduleId: string | null;
+    createdAt: number;
+  }>;
 }
 
 export interface Review {

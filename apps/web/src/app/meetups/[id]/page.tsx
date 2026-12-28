@@ -24,7 +24,9 @@ export async function generateMetadata({ params }: PageProps<"/meetups/[id]">): 
   return { title: (await load((await params).id)).detail.meetup.title };
 }
 
-export default async function Page({ params }: PageProps<"/meetups/[id]">) {
+export default async function Page({ params, searchParams }: PageProps<"/meetups/[id]">) {
+  const { schedule } = await searchParams;
+  const initialId = typeof schedule === "string" ? schedule : undefined;
   const { detail, member } = await load((await params).id);
   const { meetup, reviews } = detail;
   return (
@@ -93,7 +95,12 @@ export default async function Page({ params }: PageProps<"/meetups/[id]">) {
             일정 고르기
           </a>
         </div>
-        <SchedulePanel detail={detail} key={meetup.id} me={member} />
+        <SchedulePanel
+          detail={detail}
+          initialId={initialId}
+          key={`${meetup.id} ${initialId}`}
+          me={member}
+        />
       </div>
       <CardRail
         bookmarkedIds={detail.bookmarkedIds}

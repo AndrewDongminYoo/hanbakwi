@@ -11,6 +11,7 @@ import {
   isOfferPercent,
   OFFER_TEXT_MAX,
   offerPrice,
+  pushExpiresAt,
   seatsLeft,
   shortGenders,
   type AdminSchedule,
@@ -212,10 +213,10 @@ function createOffers(db: Db, input: OfferInput, text: string, now: number) {
           now,
           tokens.length > 0 ? "failed" : "none"
         );
-        notify(db, r.id, `${AD} ${text}\n${OPT_OUT}`, meetupId, now);
+        notify(db, r.id, `${AD} ${text}\n${OPT_OUT}`, meetupId, now, scheduleId);
         return { id, tokens };
       });
-    return { created, meetupId, skipped: wanted.size - created.length };
+    return { created, deadline, meetupId, skipped: wanted.size - created.length };
   });
 }
 
@@ -233,13 +234,15 @@ export async function sendOffers(
     throw new ApiError(400, "offerText", `문구를 ${OFFER_TEXT_MAX}자 이내로 입력해 주세요.`);
   if (!canSendAds(now))
     throw new ApiError(409, "adHours", "광고 알림은 오전 8시부터 저녁 9시 전까지 보낼 수 있어요.");
-  const { created, meetupId, skipped } = createOffers(db, input, text, now);
+  const { created, deadline, meetupId, skipped } = createOffers(db, input, text, now);
   const messages = created.flatMap((offer) =>
     offer.tokens.map((to) => ({
       message: {
         body: `${text}\n${OPT_OUT}`,
         channelId: "offers",
-        data: { meetupId },
+        data: { meetupId, scheduleId: input.scheduleId },
+        expiration: Math.floor(pushExpiresAt(now, deadline) / 1000),
+        priority: "high",
         title: `${AD} ${BRAND}`,
         to,
       } satisfies PushMessage,

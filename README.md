@@ -57,6 +57,8 @@ Push needs a development build on a phone, an Expo project and, for Android, a F
 3. Put `EAS_PROJECT_ID` and `GOOGLE_SERVICES_FILE=./google-services.json` in `apps/mobile/.env.local`.
 4. Run `pnpm exec expo run:android --device` in `apps/mobile`.
 
+Push on an iPhone also needs a paid Apple Developer team, an APNs key in the Expo project, and `IOS_PUSH=1` in the same file.
+
 Git ignores these files. Without them everything else works, and an offer appears in the app's notification list only.
 
 ## Check

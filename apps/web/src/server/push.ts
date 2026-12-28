@@ -2,7 +2,11 @@ export interface PushMessage {
   body: string;
   /** The Android channel that the app creates. */
   channelId: "offers";
-  data: { meetupId: string };
+  data: { meetupId: string; scheduleId: string };
+  /** Seconds since the epoch. A phone that was off until then gets nothing. */
+  expiration: number;
+  /** A sleeping Android phone delays messages of normal priority. */
+  priority: "high";
   title: string;
   to: string;
 }

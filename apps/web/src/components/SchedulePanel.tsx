@@ -27,11 +27,25 @@ import { Sheet } from "./Sheet";
 
 type Open = "apply" | "login" | "roster" | null;
 
-export function SchedulePanel({ detail, me }: { detail: MeetupDetail; me: Me | null }) {
+export function SchedulePanel({
+  detail,
+  initialId,
+  me,
+}: {
+  detail: MeetupDetail;
+  /** The date that a notification was about. */
+  initialId?: string;
+  me: Me | null;
+}) {
   const router = useRouter();
   const { meetup, schedules } = detail;
   const [selectedId, setSelectedId] = useState(
-    () => (schedules.find((s) => s.block === null) ?? schedules[0])?.id
+    () =>
+      (
+        schedules.find((s) => s.id === initialId) ??
+        schedules.find((s) => s.block === null) ??
+        schedules[0]
+      )?.id
   );
   const [open, setOpen] = useState<Open>(null);
   const [error, setError] = useState<string | null>(null);

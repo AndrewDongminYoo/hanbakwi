@@ -22,13 +22,13 @@ import { api, errorMessage, useSession } from "@/lib/session";
 import { useLoad } from "@/lib/useLoad";
 
 export default function Meetup() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, scheduleId } = useLocalSearchParams<{ id: string; scheduleId?: string }>();
   const router = useRouter();
   const { me } = useSession();
   const { data, error, onRefresh, refreshing, reload } = useLoad(
     useCallback(() => api.meetup(id), [id])
   );
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(scheduleId ?? null);
   const [roster, setRoster] = useState<Roster | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   if (!data)

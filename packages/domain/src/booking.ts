@@ -78,8 +78,23 @@ export interface Payment {
   cash: number;
 }
 
-export function quotePayment(price: number, coupon: Coupon | null, creditBalance: number): Payment {
-  const couponDiscount = coupon ? Math.floor((price * coupon.percent) / 100) : 0;
+/** What a member pays at most with an offer. */
+export function offerPrice(listPrice: number, percent: number): number {
+  return listPrice - Math.floor((listPrice * percent) / 100);
+}
+
+function couponDiscountOf(coupon: Coupon, price: number, listPrice: number): number {
+  if (coupon.scheduleId !== null) return Math.max(0, price - offerPrice(listPrice, coupon.percent));
+  return Math.floor((price * coupon.percent) / 100);
+}
+
+export function quotePayment(
+  price: number,
+  coupon: Coupon | null,
+  creditBalance: number,
+  listPrice = price
+): Payment {
+  const couponDiscount = coupon ? couponDiscountOf(coupon, price, listPrice) : 0;
   const afterCoupon = price - couponDiscount;
   const creditUsed = Math.min(Math.max(0, creditBalance), afterCoupon);
   return { cash: afterCoupon - creditUsed, couponDiscount, creditUsed, price };

@@ -97,7 +97,11 @@ test("change is allowed until D-4 even though the refund is already 0%", () => {
 });
 
 test("coupon and credit follow the refund rule", () => {
-  const p = quotePayment(50000, { id: "c", label: "", percent: 10 }, 15000);
+  const p = quotePayment(
+    50000,
+    { expiresAt: null, id: "c", label: "", percent: 10, scheduleId: null },
+    15000
+  );
   assert.deepEqual(p, { cash: 30000, couponDiscount: 5000, creditUsed: 15000, price: 50000 });
   assert.deepEqual(quoteRefund(p, 100), {
     cash: 30000,

@@ -40,6 +40,13 @@ export function createSendPush(fetcher: typeof fetch): SendPush {
         method: "POST",
         signal: AbortSignal.timeout(TIMEOUT),
       });
+      // One token of another Expo project makes the service refuse the whole request, and
+      // members register their own tokens. Nothing was sent, so the halves can go again.
+      if (response.status === 400 && batch.length > 1) {
+        const half = Math.ceil(batch.length / 2);
+        const parts = [batch.slice(0, half), batch.slice(half)];
+        return (await Promise.all(parts.map(sendBatch))).flat();
+      }
       if (!response.ok) throw new Error(`The push service answered ${response.status}`);
       const { data } = (await response.json()) as { data: Ticket[] };
       const refused = new Set(

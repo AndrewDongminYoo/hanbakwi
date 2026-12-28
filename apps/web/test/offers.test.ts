@@ -89,8 +89,13 @@ test("a push token follows the installation and its session", async () => {
   assert.equal((await a.call("POST", "/devices", first, device)).status, 200);
   assert.equal((await a.call("POST", "/devices", second, device)).status, 200);
   assert.deepEqual(owners(), [(await a.me(second)).id]);
+  // A session is one installation, so a new token replaces the old one.
+  await a.call("POST", "/devices", second, { token: "ExponentPushToken[new-456]" });
+  assert.deepEqual(owners(), [(await a.me(second)).id]);
+  await a.call("POST", "/devices", first, device);
+  assert.equal(owners().length, 2);
   await a.call("POST", "/auth/logout", first);
-  assert.equal(owners().length, 1);
+  assert.deepEqual(owners(), [(await a.me(second)).id]);
   await a.call("POST", "/auth/logout", second);
   assert.deepEqual(owners(), []);
 });

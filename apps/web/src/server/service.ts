@@ -447,13 +447,15 @@ export function setAdConsent(db: Db, user: User, on: boolean, now: number): void
 export function registerDevice(db: Db, user: User, sessionToken: string, token: string): void {
   if (!/^(Expo|Exponent)PushToken\[[\w-]+\]$/.test(token))
     throw new ApiError(400, "pushToken", "알림을 등록하지 못했어요.");
+  const session = hash(sessionToken);
+  run(db, "DELETE FROM push_tokens WHERE session_hash = ? AND token != ?", session, token);
   run(
     db,
     `INSERT INTO push_tokens (token, user_id, session_hash) VALUES (?, ?, ?)
     ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, session_hash = excluded.session_hash`,
     token,
     user.id,
-    hash(sessionToken)
+    session
   );
 }
 

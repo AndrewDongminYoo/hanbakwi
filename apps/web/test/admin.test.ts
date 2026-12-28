@@ -421,6 +421,33 @@ test("push: 100 messages per request, and a failed request fails only its own", 
   }
 });
 
+test("push: one token of another project does not fail the others", async () => {
+  const foreign = 37;
+  let requests = 0;
+  const sendPush = createSendPush(async (_url, init) => {
+    requests += 1;
+    const batch = JSON.parse(String(init?.body)) as PushMessage[];
+    if (batch.length > 1 && batch.some((m) => m.to === message(foreign).to))
+      return Response.json(
+        { errors: [{ code: "PUSH_TOO_MANY_EXPERIENCE_IDS", message: "" }] },
+        { status: 400 }
+      );
+    return Response.json({
+      data: batch.map((m) =>
+        m.to === message(foreign).to
+          ? { details: { error: "InvalidCredentials" }, status: "error" }
+          : { id: "1", status: "ok" }
+      ),
+    });
+  });
+  const results = await sendPush(messages.slice(0, 100));
+  assert.deepEqual(
+    results.flatMap((r, i) => (r === "accepted" ? [] : [i])),
+    [foreign]
+  );
+  assert.ok(requests < 20, `${requests} requests`);
+});
+
 test("push: tickets map to results in order, and the reasons are logged", async (t) => {
   const log = t.mock.method(console, "error", () => undefined);
   const sendPush = createSendPush(async () =>

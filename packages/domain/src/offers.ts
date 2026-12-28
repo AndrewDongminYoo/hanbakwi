@@ -69,6 +69,11 @@ export function bestCoupon(
   return best;
 }
 
+export function couponLabel(c: Coupon): string {
+  const end = c.expiresAt === null ? "" : ` · ${formatDateTime(c.expiresAt)}까지`;
+  return `${c.label} ${c.percent}%${end}`;
+}
+
 /** The meetup to open for a tapped push, or null when the data is not ours. */
 export function meetupIdFromPush(data: unknown): string | null {
   if (typeof data !== "object" || data === null || !("meetupId" in data)) return null;

@@ -1,5 +1,14 @@
-import { CONSENTS, formatDateTime, formatWon, type Payment } from "@hanbakwi/domain";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import {
+  ApiError,
+  bestCoupon,
+  CONSENTS,
+  couponLabel,
+  formatDateTime,
+  formatWon,
+  usableCoupons,
+  type Payment,
+} from "@hanbakwi/domain";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { SignInGate } from "@/components/SignInGate";
@@ -24,13 +33,8 @@ function Form() {
     error: loadError,
     reload,
   } = useLoad(useCallback(() => api.meetup(meetupId), [meetupId]));
-  const [couponId, setCouponId] = useState(
-    () =>
-      me?.coupons.reduce<{ id: string; percent: number } | null>(
-        (best, c) => (!best || c.percent > best.percent ? c : best),
-        null
-      )?.id ?? null
-  );
+  /** Undefined until the member chooses. */
+  const [choice, setChoice] = useState<string | null>();
   const [useCredit, setUseCredit] = useState((me?.credit ?? 0) > 0);
   const [consents, setConsents] = useState<string[]>([]);
   const [quote, setQuote] = useState<Payment | null>(null);
@@ -38,7 +42,25 @@ function Form() {
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  // An offer may have arrived after the last time the member was loaded.
+  useFocusEffect(
+    useCallback(() => {
+      refresh().catch(() => undefined);
+    }, [refresh])
+  );
+
+  const schedule = data?.schedules.find((s) => s.id === scheduleId);
+  const loaded = schedule !== undefined;
+  const coupons = me ? usableCoupons(me.coupons, scheduleId, Date.now()) : [];
+  const best =
+    me && schedule
+      ? bestCoupon(coupons, schedule.price[me.gender], schedule.listPrice[me.gender])
+      : null;
+  const chosen = choice === null || coupons.some((c) => c.id === choice);
+  const couponId = (chosen ? choice : best?.id) ?? null;
+
   useEffect(() => {
+    if (!loaded) return;
     let current = true;
     setQuote(null);
     api.quote({ couponId, scheduleId, useCredit }).then(
@@ -46,15 +68,16 @@ function Form() {
         if (current) setQuote(q);
       },
       (e) => {
-        if (current) setError(errorMessage(e));
+        if (!current) return;
+        setError(errorMessage(e));
+        if (e instanceof ApiError && e.code === "coupon") refresh().catch(() => undefined);
       }
     );
     return () => {
       current = false;
     };
-  }, [attempt, couponId, scheduleId, useCredit]);
+  }, [attempt, couponId, loaded, refresh, scheduleId, useCredit]);
 
-  const schedule = data?.schedules.find((s) => s.id === scheduleId);
   if (!data || !me)
     return (
       <Screen>
@@ -129,14 +152,14 @@ function Form() {
       </Box>
       <Box>
         <T tone="strong">쿠폰과 금액권</T>
-        {me.coupons.length === 0 && <T tone="muted">쓸 수 있는 쿠폰이 없어요.</T>}
+        {coupons.length === 0 && <T tone="muted">쓸 수 있는 쿠폰이 없어요.</T>}
         <View style={styles.wrap}>
-          {me.coupons.map((c) => (
+          {coupons.map((c) => (
             <Chip
               key={c.id}
-              label={`${c.label} ${c.percent}%`}
+              label={couponLabel(c)}
               on={couponId === c.id}
-              onPress={() => setCouponId(couponId === c.id ? null : c.id)}
+              onPress={() => setChoice(couponId === c.id ? null : c.id)}
             />
           ))}
         </View>

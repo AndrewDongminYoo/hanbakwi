@@ -787,6 +787,9 @@ form .row .button {
 .block {
   display: block;
 }
+.notice {
+  white-space: pre-line;
+}
 .table-scroll {
   margin: 20px 0;
   overflow-x: auto;

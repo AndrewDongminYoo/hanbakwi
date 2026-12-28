@@ -1,9 +1,10 @@
-import { formatDate, formatDateTime, formatWon, GENDER_NAMES } from "@hanbakwi/domain";
-import { useFocusEffect } from "expo-router";
+import { couponLabel, formatDate, formatDateTime, formatWon, GENDER_NAMES } from "@hanbakwi/domain";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { TextInput, View } from "react-native";
+import { Pressable, TextInput, View } from "react-native";
 import { SignInGate } from "@/components/SignInGate";
-import { Bill, Box, Button, colors, NavRow, Screen, styles, T } from "@/components/ui";
+import { Bill, Box, Button, Check, colors, NavRow, Screen, styles, T } from "@/components/ui";
+import { hasPushPermission, requestPushPermission } from "@/lib/push";
 import { api, errorMessage, useSession } from "@/lib/session";
 
 export default function My() {
@@ -18,9 +19,14 @@ function Profile() {
   const { me, refresh, signOut } = useSession();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [consentError, setConsentError] = useState<string | null>(null);
+  const [consentBusy, setConsentBusy] = useState(false);
+  const [pushAllowed, setPushAllowed] = useState(true);
+  const router = useRouter();
   useFocusEffect(
     useCallback(() => {
       refresh().catch((e) => setError(errorMessage(e)));
+      hasPushPermission().then(setPushAllowed, () => setPushAllowed(false));
     }, [refresh])
   );
   if (!me) return null;
@@ -32,6 +38,22 @@ function Profile() {
       await refresh();
     } catch (e) {
       setError(errorMessage(e));
+    }
+  }
+
+  const consented = me.adConsentAt !== null;
+  async function toggleConsent() {
+    if (consentBusy) return;
+    setConsentBusy(true);
+    setConsentError(null);
+    try {
+      await api.setAdConsent(!consented);
+      if (!consented) setPushAllowed(await requestPushPermission().catch(() => false));
+      await refresh();
+    } catch (e) {
+      setConsentError(errorMessage(e));
+    } finally {
+      setConsentBusy(false);
     }
   }
 
@@ -62,7 +84,7 @@ function Profile() {
         <Bill rows={[["금액권", formatWon(me.credit)]]} />
         {me.coupons.length === 0 && <T tone="muted">쓸 수 있는 쿠폰이 없어요.</T>}
         {me.coupons.map((c) => (
-          <Bill key={c.id} rows={[[c.label, `${c.percent}%`]]} />
+          <T key={c.id}>{couponLabel(c)}</T>
         ))}
       </Box>
       <T tone="h2">친구 초대</T>
@@ -95,13 +117,37 @@ function Profile() {
         {error && <T tone="warn">{error}</T>}
       </Box>
       <T tone="h2">알림</T>
+      <Box>
+        <Check label="혜택 알림 받기" on={consented} onPress={toggleConsent} />
+        <T tone="muted">
+          예전에 참여한 분께 드리는 할인 소식을 보내요. 언제든 여기에서 끌 수 있어요.
+        </T>
+        {consented && !pushAllowed && (
+          <T tone="muted">
+            휴대폰 설정에서 알림이 꺼져 있어서, 할인 소식은 이 화면에서만 볼 수 있어요.
+          </T>
+        )}
+        {consentError && <T tone="warn">{consentError}</T>}
+      </Box>
       {me.notifications.length === 0 && <T tone="muted">새로운 알림이 없어요.</T>}
-      {me.notifications.map((n) => (
-        <Box key={n.id}>
-          <T>{n.text}</T>
-          <T tone="muted">{formatDate(n.createdAt)}</T>
-        </Box>
-      ))}
+      {me.notifications.map(({ createdAt, id, meetupId, text }) => {
+        const body = (
+          <Box>
+            <T>{text}</T>
+            <T tone="muted">{formatDate(createdAt)}</T>
+          </Box>
+        );
+        if (!meetupId) return <View key={id}>{body}</View>;
+        return (
+          <Pressable
+            accessibilityRole="link"
+            key={id}
+            onPress={() => router.push({ params: { id: meetupId }, pathname: "/meetup/[id]" })}
+          >
+            {body}
+          </Pressable>
+        );
+      })}
       <Button label="로그아웃" light onPress={signOut} />
     </Screen>
   );

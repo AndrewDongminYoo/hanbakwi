@@ -1,14 +1,18 @@
 "use client";
 
 import {
+  ApiError,
+  bestCoupon,
   birthYearsLabel,
   BLOCK_MESSAGES,
   CONSENTS,
+  couponLabel,
   formatDateTime,
   formatWon,
   GENDER_NAMES,
   GENDERS,
   seatsLabel,
+  usableCoupons,
   type Me,
   type MeetupDetail,
   type Payment,
@@ -204,9 +208,14 @@ function ApplySheet({
   schedule: ScheduleView;
   title: string;
 }) {
-  const [couponId, setCouponId] = useState<string | null>(
-    me.coupons.toSorted((a, b) => b.percent - a.percent)[0]?.id ?? null
-  );
+  const router = useRouter();
+  /** Undefined until the member chooses. */
+  const [choice, setChoice] = useState<string | null>();
+  const list = schedule.listPrice[me.gender];
+  const coupons = usableCoupons(me.coupons, schedule.id, Date.now());
+  const chosen = choice === null || coupons.some((c) => c.id === choice);
+  const couponId =
+    (chosen ? choice : bestCoupon(coupons, schedule.price[me.gender], list)?.id) ?? null;
   const [useCredit, setUseCredit] = useState(me.credit > 0);
   const [consents, setConsents] = useState<string[]>([]);
   const [quote, setQuote] = useState<Payment | null>(null);
@@ -222,13 +231,15 @@ function ApplySheet({
         if (current) setQuote(q);
       },
       (e) => {
-        if (current) setError(errorMessage(e));
+        if (!current) return;
+        setError(errorMessage(e));
+        if (e instanceof ApiError && e.code === "coupon") router.refresh();
       }
     );
     return () => {
       current = false;
     };
-  }, [attempt, couponId, schedule.id, useCredit]);
+  }, [attempt, couponId, router, schedule.id, useCredit]);
 
   async function pay() {
     if (!quote) return;
@@ -263,7 +274,6 @@ function ApplySheet({
       </Sheet>
     );
   }
-  const list = schedule.listPrice[me.gender];
   const ready = consents.length === CONSENTS.length;
   return (
     <Sheet onClose={onClose} title="신청하기">
@@ -297,18 +307,18 @@ function ApplySheet({
       </section>
       <section className="box">
         <h3>쿠폰과 금액권</h3>
-        {me.coupons.length === 0 && <p className="muted">쓸 수 있는 쿠폰이 없어요.</p>}
-        {me.coupons.length > 0 && (
+        {coupons.length === 0 && <p className="muted">쓸 수 있는 쿠폰이 없어요.</p>}
+        {coupons.length > 0 && (
           <select
             aria-label="쿠폰"
             className="input"
-            onChange={(e) => setCouponId(e.target.value || null)}
+            onChange={(e) => setChoice(e.target.value || null)}
             value={couponId ?? ""}
           >
             <option value="">쿠폰 쓰지 않기</option>
-            {me.coupons.map((c) => (
+            {coupons.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.label} {c.percent}%
+                {couponLabel(c)}
               </option>
             ))}
           </select>

@@ -1,6 +1,5 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { ApiError, HOUR } from "@hanbakwi/domain";
-import { hash } from "./auth.ts";
 import type { Db } from "./db.ts";
 
 /**
@@ -29,6 +28,9 @@ function configuredPassword(): string | null {
 
 export const adminEnabled = () => configuredPassword() !== null;
 
+/** Keyed by the password, so a new password ends every session. */
+const sessionHash = (token: string, password: string) =>
+  createHmac("sha256", password).update(token).digest("hex");
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
 /** Returns the token of a new operator session. */
@@ -45,19 +47,25 @@ export function adminLogin(db: Db, password: string, now: number): string {
   }
   db.prepare("DELETE FROM admin_sessions WHERE expires_at <= ?").run(now);
   const token = randomBytes(32).toString("base64url");
-  db.prepare("INSERT INTO admin_sessions VALUES (?, ?)").run(hash(token), now + ADMIN_HOURS * HOUR);
+  db.prepare("INSERT INTO admin_sessions VALUES (?, ?)").run(
+    sessionHash(token, expected),
+    now + ADMIN_HOURS * HOUR
+  );
   return token;
 }
 
 export function isAdmin(db: Db, token: string | null | undefined, now: number): boolean {
-  if (!token || !adminEnabled()) return false;
+  const password = configuredPassword();
+  if (!token || password === null) return false;
   return (
     db
       .prepare("SELECT 1 FROM admin_sessions WHERE token_hash = ? AND expires_at > ?")
-      .get(hash(token), now) !== undefined
+      .get(sessionHash(token, password), now) !== undefined
   );
 }
 
 export function adminLogout(db: Db, token: string | null): void {
-  if (token) db.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").run(hash(token));
+  const password = configuredPassword();
+  if (token && password !== null)
+    db.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").run(sessionHash(token, password));
 }

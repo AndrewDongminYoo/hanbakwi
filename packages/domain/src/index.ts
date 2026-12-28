@@ -5,6 +5,7 @@ export * from "./catalog.ts";
 export * from "./content.ts";
 export * from "./labels.ts";
 export * from "./matching.ts";
+export * from "./offers.ts";
 export * from "./penalties.ts";
 export * from "./search.ts";
 export * from "./time.ts";

@@ -186,7 +186,7 @@ const loadPenalties = (db: Db, userId: string) =>
 const loadCoupons = (db: Db, userId: string) =>
   all<Coupon>(
     db,
-    "SELECT id, label, percent FROM coupons WHERE user_id = ? AND order_id IS NULL",
+    "SELECT id, label, percent, NULL AS scheduleId, NULL AS expiresAt FROM coupons WHERE user_id = ? AND order_id IS NULL",
     userId
   );
 const creditBalance = (db: Db, userId: string) =>

@@ -44,6 +44,9 @@ export interface Coupon {
   id: string;
   label: string;
   percent: number;
+  /** Set for an offer: it works for this schedule only, and it does not stack. */
+  scheduleId: string | null;
+  expiresAt: number | null;
 }
 
 export type PenaltyKind = "late" | "lateCancel" | "noShow" | "sameDayCancel";

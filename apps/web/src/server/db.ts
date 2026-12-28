@@ -43,7 +43,7 @@ CREATE TABLE credits (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES u
 CREATE TABLE penalties (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE bookmarks (user_id TEXT NOT NULL REFERENCES users(id), meetup_id TEXT NOT NULL REFERENCES meetups(id), PRIMARY KEY (user_id, meetup_id));
 CREATE TABLE waitlist (user_id TEXT NOT NULL REFERENCES users(id), schedule_id TEXT NOT NULL REFERENCES schedules(id), PRIMARY KEY (user_id, schedule_id));
-CREATE TABLE notifications (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), text TEXT NOT NULL, meetup_id TEXT, created_at INTEGER NOT NULL);
+CREATE TABLE notifications (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), text TEXT NOT NULL, meetup_id TEXT, schedule_id TEXT, created_at INTEGER NOT NULL);
 CREATE TABLE offers (
   id TEXT PRIMARY KEY, schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id),
   coupon_id TEXT NOT NULL REFERENCES coupons(id), created_at INTEGER NOT NULL,

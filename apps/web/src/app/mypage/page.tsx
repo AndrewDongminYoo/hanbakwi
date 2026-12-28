@@ -75,7 +75,15 @@ export default async function Page() {
         {my.notifications.map((n) => (
           <div className="box" key={n.id}>
             <p className="notice">
-              {n.meetupId ? <Link href={`/meetups/${n.meetupId}`}>{n.text}</Link> : n.text}
+              {n.meetupId ? (
+                <Link
+                  href={`/meetups/${n.meetupId}${n.scheduleId ? `?schedule=${n.scheduleId}` : ""}`}
+                >
+                  {n.text}
+                </Link>
+              ) : (
+                n.text
+              )}
             </p>
             <p className="muted">{formatDate(n.createdAt)}</p>
           </div>

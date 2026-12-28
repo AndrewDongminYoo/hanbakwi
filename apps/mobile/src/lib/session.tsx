@@ -9,8 +9,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { AppState } from "react-native";
 import { getPushToken } from "./push";
-import { tokenStorage } from "./storage";
+import { ENDED_KEY, tokenStorage } from "./storage";
 
 /** In development the API runs on the same computer as Metro. */
 function apiBaseUrl(): string {
@@ -22,6 +23,31 @@ function apiBaseUrl(): string {
 
 let token: string | null = null;
 export const api = createClient({ baseUrl: apiBaseUrl(), getToken: () => token });
+
+/**
+ * Binds this installation to the current session, also without the advertising
+ * consent: the phone must stop receiving what was meant for the previous member.
+ */
+export async function registerPush(): Promise<void> {
+  try {
+    const pushToken = await getPushToken();
+    if (pushToken && token) await api.registerDevice(pushToken);
+  } catch (error) {
+    console.warn("Push registration failed", error);
+  }
+}
+
+/** Ends a session whose sign-out did not reach the server, so that its pushes stop. */
+async function endOldSession(): Promise<void> {
+  try {
+    const old = await tokenStorage.read(ENDED_KEY);
+    if (!old) return;
+    await createClient({ baseUrl: apiBaseUrl(), getToken: () => old }).logout();
+    await tokenStorage.write(null, ENDED_KEY);
+  } catch {
+    // Still offline. The next start or return to the app tries again.
+  }
+}
 
 export function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : "문제가 생겼어요. 잠시 후 다시 시도해 주세요.";
@@ -57,15 +83,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
   }, [refresh]);
 
-  // Runs at the start, after a sign-in and after the consent. The server binds the token to this session.
+  // Runs at the start, after a sign-in, and when the app comes back, because the
+  // permission may have changed in the system settings.
   const memberId = me?.id;
-  const consented = me ? me.adConsentAt !== null : false;
   useEffect(() => {
-    if (!memberId || !consented) return;
-    getPushToken()
-      .then((pushToken) => (pushToken ? api.registerDevice(pushToken) : undefined))
-      .catch((error) => console.warn("Push registration failed", error));
-  }, [consented, memberId]);
+    const sync = () => {
+      void endOldSession();
+      if (memberId) void registerPush();
+    };
+    sync();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") sync();
+    });
+    return () => subscription.remove();
+  }, [memberId]);
 
   const value = useMemo<Session>(
     () => ({
@@ -77,7 +108,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await refresh();
       },
       async signOut() {
-        await api.logout().catch(() => undefined);
+        const ended = token;
+        await api.logout().catch(() => tokenStorage.write(ended, ENDED_KEY));
         token = null;
         await tokenStorage.write(null);
         setMe(null);

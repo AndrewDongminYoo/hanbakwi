@@ -216,13 +216,15 @@ export function notify(
   userId: string,
   text: string,
   meetupId: string | null,
-  now: number
+  now: number,
+  scheduleId: string | null = null
 ): void {
   run(
     db,
-    "INSERT INTO notifications (user_id, text, meetup_id, created_at) SELECT id, ?, ?, ? FROM users WHERE id = ? AND npc = 0",
+    "INSERT INTO notifications (user_id, text, meetup_id, schedule_id, created_at) SELECT id, ?, ?, ?, ? FROM users WHERE id = ? AND npc = 0",
     text,
     meetupId,
+    scheduleId,
     now,
     userId
   );
@@ -430,7 +432,7 @@ export function me(db: Db, user: User, now: number): Me {
     name: user.name,
     notifications: all(
       db,
-      "SELECT id, text, meetup_id AS meetupId, created_at AS createdAt FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 30",
+      "SELECT id, text, meetup_id AS meetupId, schedule_id AS scheduleId, created_at AS createdAt FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 30",
       user.id
     ),
     restriction: restrictionAt(loadPenalties(db, user.id), now),

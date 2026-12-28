@@ -5,6 +5,7 @@ import {
   formatDate,
   formatWon,
   isOfferPercent,
+  OFFER_MAX_PEOPLE,
   OFFER_PERCENT,
   OFFER_TEXT_MAX,
   offerPrice,
@@ -21,7 +22,9 @@ export function OfferForm({ draft, inAdHours }: { draft: OfferDraft; inAdHours: 
   const [percentInput, setPercentInput] = useState(String(OFFER_PERCENT.initial));
   /** Null while the text follows the percentage. */
   const [edited, setEdited] = useState<string | null>(null);
-  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(
+    () => new Set(draft.recipients.slice(OFFER_MAX_PEOPLE).map((r) => r.id))
+  );
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +39,9 @@ export function OfferForm({ draft, inAdHours }: { draft: OfferDraft; inAdHours: 
   const text =
     edited ?? defaultOfferText({ maxPrice, startsAt: schedule.startsAt, title: schedule.title });
   const chosen = recipients.filter((r) => !excluded.has(r.id));
-  const ready = valid && !useless && text.trim() !== "" && chosen.length > 0 && inAdHours;
+  const tooMany = chosen.length > OFFER_MAX_PEOPLE;
+  const ready =
+    valid && !useless && text.trim() !== "" && chosen.length > 0 && !tooMany && inAdHours;
 
   function toggle(id: string) {
     const next = new Set(excluded);
@@ -78,6 +83,12 @@ export function OfferForm({ draft, inAdHours }: { draft: OfferDraft; inAdHours: 
         <h2>받을 사람 {chosen.length}명</h2>
         {draft.withoutConsent > 0 && (
           <p className="muted">혜택 알림에 동의하지 않은 {draft.withoutConsent}명은 제외했어요.</p>
+        )}
+        {recipients.length > OFFER_MAX_PEOPLE && (
+          <p className={tooMany ? "warn" : "muted"}>
+            한 번에 {OFFER_MAX_PEOPLE}명까지 보낼 수 있어서, 최근에 참여한 {OFFER_MAX_PEOPLE}명을
+            먼저 골랐어요.
+          </p>
         )}
         {recipients.length === 0 ? (
           <p className="box muted">지금 보낼 수 있는 예전 참여자가 없어요.</p>

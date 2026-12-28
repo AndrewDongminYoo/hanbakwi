@@ -1,4 +1,10 @@
-import { ApiError, parseFilter, type Gender, type IdentityInput } from "@hanbakwi/domain";
+import {
+  ApiError,
+  OFFER_MAX_PEOPLE,
+  parseFilter,
+  type Gender,
+  type IdentityInput,
+} from "@hanbakwi/domain";
 import {
   ADMIN_COOKIE,
   ADMIN_HOURS,
@@ -74,15 +80,12 @@ function member(c: Context): User {
   if (!c.user) throw new ApiError(401, "signInRequired", "로그인이 필요해요.");
   return c.user;
 }
-const MAX_RECIPIENTS = 500;
-
 const missing = () => new ApiError(404, "notFound", "찾을 수 없는 주소예요.");
 /** Without a password the operator routes do not exist. */
 function requireAdminEnabled(): void {
   if (!adminEnabled()) throw missing();
 }
 function requireOperator(c: Context): void {
-  requireAdminEnabled();
   if (!isAdmin(c.db, c.adminToken, c.now))
     throw new ApiError(401, "adminSignInRequired", "운영자 로그인이 필요해요.");
 }
@@ -125,15 +128,7 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     /^\/admin\/login$/,
     (c) => ({ adminToken: adminLogin(c.db, text(c.body.password), c.now) }),
   ],
-  [
-    "POST",
-    /^\/admin\/logout$/,
-    (c) => {
-      requireAdminEnabled();
-      adminLogout(c.db, c.adminToken);
-      return done;
-    },
-  ],
+  ["POST", /^\/admin\/logout$/, (c) => (adminLogout(c.db, c.adminToken), done)],
   [
     "POST",
     /^\/admin\/offers$/,
@@ -146,7 +141,7 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
           percent: amount(c.body.percent),
           scheduleId: text(c.body.scheduleId),
           text: text(c.body.text),
-          userIds: texts(c.body.userIds, MAX_RECIPIENTS),
+          userIds: texts(c.body.userIds, OFFER_MAX_PEOPLE),
         },
         c.now,
         c.sendPush
@@ -252,6 +247,8 @@ export async function handle(
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api/, "");
   try {
+    // Before the body is read, so that no answer tells that the routes exist.
+    if (path.startsWith("/admin/")) requireAdminEnabled();
     for (const [method, pattern, handler] of ROUTES) {
       const match = method === request.method ? pattern.exec(path) : null;
       if (!match) continue;

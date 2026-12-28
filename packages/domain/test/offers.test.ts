@@ -4,14 +4,16 @@ import {
   bestCoupon,
   canSendAds,
   couponLabel,
+  DAY,
   defaultOfferText,
   isAtRisk,
   isOfferPercent,
   kstTime,
-  meetupIdFromPush,
   OFFER_TEXT_MAX,
   offerPrice,
   parseDayKey,
+  pushExpiresAt,
+  pushTarget,
   quotePayment,
   shortGenders,
   usableCoupons,
@@ -115,8 +117,22 @@ test("a coupon with an end shows it", () => {
   );
 });
 
-test("a push opens a meetup only when it carries a plain ID", () => {
-  assert.equal(meetupIdFromPush({ meetupId: "m17" }), "m17");
+test("a push opens a meetup only when it carries plain IDs", () => {
+  assert.deepEqual(pushTarget({ meetupId: "m17", scheduleId: "s040" }), {
+    meetupId: "m17",
+    scheduleId: "s040",
+  });
+  for (const scheduleId of [undefined, 3, "../x"])
+    assert.deepEqual(pushTarget({ meetupId: "m17", scheduleId }), {
+      meetupId: "m17",
+      scheduleId: null,
+    });
   for (const data of [null, undefined, "m17", {}, { meetupId: 3 }, { meetupId: "../login" }])
-    assert.equal(meetupIdFromPush(data), null);
+    assert.equal(pushTarget(data), null);
+});
+
+test("a late push ends at 21:00 or at the end of the offer, whichever is first", () => {
+  const nine = kstTime(TODAY, 21);
+  assert.equal(pushExpiresAt(NOW, nine + DAY), nine);
+  assert.equal(pushExpiresAt(NOW, kstTime(TODAY, 20)), kstTime(TODAY, 20));
 });

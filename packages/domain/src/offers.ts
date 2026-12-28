@@ -1,5 +1,5 @@
 import { MIN_PER_GENDER, quotePayment } from "./booking.ts";
-import { daysUntil, formatDateTime, formatWon, kstParts } from "./time.ts";
+import { daysUntil, formatDateTime, formatWon, kstDayNumber, kstParts, kstTime } from "./time.ts";
 import { GENDERS, type Coupon, type Gender, type Schedule } from "./types.ts";
 
 /** Korean calendar days before the start, both inclusive. */
@@ -8,6 +8,8 @@ const AT_RISK_DAYS = { max: 5, min: 3 };
 const AD_HOURS = { from: 8, until: 21 };
 export const OFFER_PERCENT = { initial: 20, max: 50, min: 5 };
 export const OFFER_TEXT_MAX = 200;
+/** People in one send. */
+export const OFFER_MAX_PEOPLE = 500;
 
 export function shortGenders(s: Schedule): Gender[] {
   return GENDERS.filter((g) => s.taken[g] < MIN_PER_GENDER);
@@ -74,9 +76,18 @@ export function couponLabel(c: Coupon): string {
   return `${c.label} ${c.percent}%${end}`;
 }
 
-/** The meetup to open for a tapped push, or null when the data is not ours. */
-export function meetupIdFromPush(data: unknown): string | null {
-  if (typeof data !== "object" || data === null || !("meetupId" in data)) return null;
-  const { meetupId } = data;
-  return typeof meetupId === "string" && /^[\w-]+$/.test(meetupId) ? meetupId : null;
+/** When a push that was not delivered yet must be dropped: no advertising at night or after the end. */
+export function pushExpiresAt(now: number, deadline: number): number {
+  return Math.min(deadline, kstTime(kstDayNumber(now), AD_HOURS.until));
+}
+
+const plainId = (value: unknown) =>
+  typeof value === "string" && /^[\w-]+$/.test(value) ? value : null;
+
+/** What to open for a tapped push, or null when the data is not ours. */
+export function pushTarget(data: unknown): { meetupId: string; scheduleId: string | null } | null {
+  if (typeof data !== "object" || data === null) return null;
+  const { meetupId, scheduleId } = data as Record<string, unknown>;
+  const id = plainId(meetupId);
+  return id === null ? null : { meetupId: id, scheduleId: plainId(scheduleId) };
 }

@@ -65,6 +65,10 @@ test("without a password of 16 characters every operator route is 404", async ()
       assert.equal(login.status, 404);
       assert.equal((await a.call("POST", "/admin/offers", null, {})).status, 404);
       assert.equal((await a.call("POST", "/admin/logout", null, {})).status, 404);
+      // The body and its type must not tell that the routes exist.
+      assert.equal((await a.call("POST", "/admin/login", null, {})).status, 404);
+      const plain = { "content-type": "text/plain" };
+      assert.equal((await a.call("POST", "/admin/offers", null, {}, plain)).status, 404);
     }
   } finally {
     process.env.ADMIN_PASSWORD = PASSWORD;
@@ -148,6 +152,16 @@ test("each recipient condition", async () => {
   const applied = await consenting(a, 4);
   await a.buy(applied.token, women.id);
   assert.equal(has(applied.id), false);
+
+  // Only a paid order for a confirmed meetup counts as attendance.
+  const absent = await consenting(a, 9);
+  a.db.prepare("UPDATE orders SET status = 'cancelled' WHERE user_id = ?").run(absent.id);
+  assert.equal(has(absent.id), false);
+  const unconfirmed = await consenting(a, 10);
+  a.db
+    .prepare("UPDATE schedules SET state = 'cancelled' WHERE id = ?")
+    .run(`demo-${unconfirmed.id}`);
+  assert.equal(has(unconfirmed.id), false);
 
   const restricted = await consenting(a, 5);
   a.db
@@ -301,7 +315,9 @@ test("counts tell accepted, failed, no device and applications apart", async () 
   assert.deepEqual(sent, {
     body: "함께해요\n수신 거부: 마이 > 혜택 알림 받기",
     channelId: "offers",
-    data: { meetupId: "m17" },
+    data: { meetupId: "m17", scheduleId: scheduleOf(a, "m17").id },
+    expiration: kstTime(kstDayNumber(START), 21) / 1000,
+    priority: "high",
     title: "(광고) 한바퀴",
     to: "ExpoPushToken[device-0]",
   });
@@ -320,6 +336,34 @@ test("counts tell accepted, failed, no device and applications apart", async () 
   const current = (await a.call<OrderView[]>("GET", "/orders", buyer.token)).data[0];
   await a.call("POST", `/orders/${order.id}/cancel`, buyer.token, current?.cancel);
   assert.equal(scheduleOf(a, "m17").offers.applied, 0);
+});
+
+test("an offer names its own schedule and lowers the price of that one only", async () => {
+  const a = app();
+  const { id, token } = await consenting(a, 1);
+  const target = await a.onDay(token, 5, "m01");
+  const other = (await a.schedules("m01", token)).find((s) => s.block === null);
+  assert.ok(other && other.id !== target.id, "another date of the same meetup comes first");
+  a.db
+    .prepare(
+      `DELETE FROM orders WHERE schedule_id = ?1 AND id IN (SELECT o.id FROM orders o
+      JOIN users u ON u.id = o.user_id WHERE o.schedule_id = ?1 AND u.gender = 'female' LIMIT 4)`
+    )
+    .run(target.id);
+  const input = { percent: 40, scheduleId: target.id };
+  assert.equal((await send(a, await a.operator(PASSWORD), [id], input)).data.offered, 1);
+  const me = await a.me(token);
+  assert.equal(me.notifications[0]?.scheduleId, target.id);
+  const couponId = me.coupons.find((c) => c.scheduleId === target.id)?.id;
+  assert.ok(couponId);
+  const wrong = await a.call<{ code: string }>("POST", "/quote", token, {
+    couponId,
+    scheduleId: other.id,
+    useCredit: false,
+  });
+  assert.deepEqual([wrong.status, wrong.data.code], [409, "coupon"]);
+  const order = await a.buy(token, target.id, { couponId });
+  assert.deepEqual([order.status, order.data.payment.cash], [200, 21000]);
 });
 
 test("a signed-out phone and an expired session get no push", async () => {
@@ -346,7 +390,9 @@ test("no phone number is part of the operator data", async () => {
 const message = (n: number): PushMessage => ({
   body: "b",
   channelId: "offers",
-  data: { meetupId: "m17" },
+  data: { meetupId: "m17", scheduleId: "s040" },
+  expiration: 0,
+  priority: "high",
   title: "t",
   to: `ExpoPushToken[${n}]`,
 });

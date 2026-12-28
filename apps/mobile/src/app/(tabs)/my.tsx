@@ -1,11 +1,11 @@
 import { couponLabel, formatDate, formatDateTime, formatWon, GENDER_NAMES } from "@hanbakwi/domain";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { AppState, Linking, Platform, Pressable, TextInput, View } from "react-native";
 import { SignInGate } from "@/components/SignInGate";
 import { Bill, Box, Button, Check, colors, NavRow, Screen, styles, T } from "@/components/ui";
-import { hasPushPermission, requestPushPermission } from "@/lib/push";
-import { api, errorMessage, useSession } from "@/lib/session";
+import { hasPushPermission, meetupHref, requestPushPermission } from "@/lib/push";
+import { api, errorMessage, registerPush, useSession } from "@/lib/session";
 
 export default function My() {
   return (
@@ -26,7 +26,11 @@ function Profile() {
   useFocusEffect(
     useCallback(() => {
       refresh().catch((e) => setError(errorMessage(e)));
-      hasPushPermission().then(setPushAllowed, () => setPushAllowed(false));
+      const check = () =>
+        void hasPushPermission().then(setPushAllowed, () => setPushAllowed(false));
+      check();
+      const subscription = AppState.addEventListener("change", check);
+      return () => subscription.remove();
     }, [refresh])
   );
   if (!me) return null;
@@ -42,14 +46,20 @@ function Profile() {
   }
 
   const consented = me.adConsentAt !== null;
+  async function askPermission(): Promise<"blocked" | "granted" | "refused"> {
+    const answer = await requestPushPermission().catch(() => "refused" as const);
+    setPushAllowed(answer === "granted");
+    if (answer === "granted") await registerPush();
+    return answer;
+  }
   async function toggleConsent() {
     if (consentBusy) return;
     setConsentBusy(true);
     setConsentError(null);
     try {
       await api.setAdConsent(!consented);
-      if (!consented) setPushAllowed(await requestPushPermission().catch(() => false));
       await refresh();
+      if (!consented) await askPermission();
     } catch (e) {
       setConsentError(errorMessage(e));
     } finally {
@@ -123,14 +133,23 @@ function Profile() {
           예전에 참여한 분께 드리는 할인 소식을 보내요. 언제든 여기에서 끌 수 있어요.
         </T>
         {consented && !pushAllowed && (
-          <T tone="muted">
-            휴대폰 설정에서 알림이 꺼져 있어서, 할인 소식은 이 화면에서만 볼 수 있어요.
-          </T>
+          <>
+            <T tone="muted">휴대폰 알림이 꺼져 있어서, 할인 소식은 이 화면에서만 볼 수 있어요.</T>
+            {Platform.OS !== "web" && (
+              <Button
+                label="휴대폰 알림 켜기"
+                light
+                onPress={async () => {
+                  if ((await askPermission()) === "blocked") await Linking.openSettings();
+                }}
+              />
+            )}
+          </>
         )}
         {consentError && <T tone="warn">{consentError}</T>}
       </Box>
       {me.notifications.length === 0 && <T tone="muted">새로운 알림이 없어요.</T>}
-      {me.notifications.map(({ createdAt, id, meetupId, text }) => {
+      {me.notifications.map(({ createdAt, id, meetupId, scheduleId, text }) => {
         const body = (
           <Box>
             <T>{text}</T>
@@ -142,7 +161,7 @@ function Profile() {
           <Pressable
             accessibilityRole="link"
             key={id}
-            onPress={() => router.push({ params: { id: meetupId }, pathname: "/meetup/[id]" })}
+            onPress={() => router.push(meetupHref({ meetupId, scheduleId }))}
           >
             {body}
           </Pressable>

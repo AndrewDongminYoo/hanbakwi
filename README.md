@@ -39,6 +39,26 @@ Sample dates are relative to the first start.
 To create them again, stop the server and run `pnpm --filter @hanbakwi/web reset-data`.
 Each new member gets one meetup that has just ended, so that matching can be tried at once.
 
+### Operator page
+
+`/admin` lists the meetups that are 3 to 5 days away and short of men or women, and sends past attendees a discount.
+It needs its own password, because anybody can sign in as a member.
+Put `ADMIN_PASSWORD`, with at least 16 characters, in `apps/web/.env.local`.
+Without it, the page and its API answer 404.
+
+An old database stops the server with a message that names `reset-data`.
+
+### Push notifications
+
+Push needs a development build on a phone, an Expo project and, for Android, a Firebase project:
+
+1. Add an Android app `dev.hanbakwi.app` to the Firebase project and save its `google-services.json` in `apps/mobile`.
+2. Upload an FCM V1 service account key to the Expo project.
+3. Put `EAS_PROJECT_ID` and `GOOGLE_SERVICES_FILE=./google-services.json` in `apps/mobile/.env.local`.
+4. Run `pnpm exec expo run:android --device` in `apps/mobile`.
+
+Git ignores these files. Without them everything else works, and an offer appears in the app's notification list only.
+
 ## Check
 
 ```bash
@@ -59,6 +79,8 @@ pnpm build
 | Same-day cancel | First a warning, then 14 days. Within 4 hours of the start: 14 days, then 30.                                               |
 | No-show, late   | 30 days, then 90. Late: 7, 14 and 21 days from the third time, permanent from the sixth. Rules only, no check-in screen.    |
 | Waitlist        | Everybody waiting is told together. The first to pay gets the seat.                                                         |
+| Offer           | 5 to 50% of the list price for one meetup, until 20:00 on the day before. The lower of this and the current price applies.  |
+| Advertising     | Only with consent, and never from 21:00 to 08:00.                                                                           |
 | Attendee list   | Birth-year band and job group only, for members, refreshed daily at 20:00.                                                  |
 | Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back. |
 | Matching        | App only. Contacts are shown only when two people picked each other.                                                        |

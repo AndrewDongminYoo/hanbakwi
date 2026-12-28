@@ -95,6 +95,19 @@ test("sign-out ends the operator session on the server", async () => {
   assert.equal((await send(a, cookie, [])).status, 401);
 });
 
+test("a new password ends the sessions of the old one", async () => {
+  const a = app();
+  const cookie = await a.operator(PASSWORD);
+  const { id } = await consenting(a, 1);
+  try {
+    process.env.ADMIN_PASSWORD = "operator-password-2";
+    assert.equal((await send(a, cookie, [id])).status, 401);
+  } finally {
+    process.env.ADMIN_PASSWORD = PASSWORD;
+  }
+  assert.equal((await send(a, cookie, [id])).status, 200);
+});
+
 test("five wrong passwords pause the sign-in for 15 minutes", async () => {
   const a = app();
   const login = async (password: string) =>

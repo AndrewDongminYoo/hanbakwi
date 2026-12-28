@@ -784,7 +784,64 @@ form .row .button {
   margin: 0;
 }
 
+.block {
+  display: block;
+}
+.table-scroll {
+  margin: 20px 0;
+  overflow-x: auto;
+}
+.table {
+  border-collapse: collapse;
+  min-width: 640px;
+  width: 100%;
+}
+.table th,
+.table td {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 12px 12px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.table th {
+  color: var(--muted);
+  font-size: 14px;
+}
+.table .button {
+  margin-top: 8px;
+}
+.table input {
+  accent-color: var(--accent);
+  height: 20px;
+  width: 20px;
+}
+.offer {
+  align-items: start;
+  display: grid;
+  gap: 40px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  margin-top: 32px;
+}
+.offer-side,
+.offer-side label {
+  display: grid;
+  gap: 12px;
+}
+.offer textarea {
+  font: inherit;
+  line-height: 1.6;
+  padding: 12px 14px;
+}
+.offer-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 @media (max-width: 900px) {
+  .offer {
+    grid-template-columns: minmax(0, 1fr);
+  }
   main {
     padding: 16px 16px 110px;
   }

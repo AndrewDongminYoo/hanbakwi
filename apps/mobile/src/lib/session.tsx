@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { getPushToken } from "./push";
 import { tokenStorage } from "./storage";
 
 /** In development the API runs on the same computer as Metro. */
@@ -55,6 +56,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     })();
   }, [refresh]);
+
+  // Runs at the start, after a sign-in and after the consent. The server binds the token to this session.
+  const memberId = me?.id;
+  const consented = me ? me.adConsentAt !== null : false;
+  useEffect(() => {
+    if (!memberId || !consented) return;
+    getPushToken()
+      .then((pushToken) => (pushToken ? api.registerDevice(pushToken) : undefined))
+      .catch((error) => console.warn("Push registration failed", error));
+  }, [consented, memberId]);
 
   const value = useMemo<Session>(
     () => ({

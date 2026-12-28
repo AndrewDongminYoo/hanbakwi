@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   bestCoupon,
   canSendAds,
+  couponLabel,
   defaultOfferText,
   isAtRisk,
   isOfferPercent,
@@ -103,6 +104,15 @@ test("the best coupon is the one that saves the most now", () => {
   assert.equal(bestCoupon([normal, offer(30)], 39000, 49000)?.id, "offer");
   assert.equal(bestCoupon([offer(20)], 39000, 49000), null);
   assert.equal(bestCoupon([], 39000, 49000), null);
+});
+
+test("a coupon with an end shows it", () => {
+  const label = (c: Coupon) => couponLabel({ ...c, label: "혜택" });
+  assert.equal(label(normal), "혜택 10%");
+  assert.equal(
+    label(offer(20, { expiresAt: kstTime(TODAY, 20) })),
+    "혜택 20% · 3월 10일 (수) 저녁 8시까지"
+  );
 });
 
 test("a push opens a meetup only when it carries a plain ID", () => {

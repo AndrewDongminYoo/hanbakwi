@@ -41,6 +41,41 @@ export function InviteForm() {
   );
 }
 
+export function AdConsent({ on }: { on: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <label className="check">
+        <input
+          checked={on}
+          disabled={busy}
+          onChange={async (e) => {
+            setBusy(true);
+            setError(null);
+            try {
+              await api.setAdConsent(e.target.checked);
+              router.refresh();
+            } catch (x) {
+              setError(errorMessage(x));
+            } finally {
+              setBusy(false);
+            }
+          }}
+          type="checkbox"
+        />
+        <strong>혜택 알림 받기</strong>
+      </label>
+      {error && (
+        <p className="warn" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function LogoutButton() {
   const router = useRouter();
   return (

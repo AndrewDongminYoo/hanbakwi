@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { Platform } from "react-native";
 import { colors } from "@/components/ui";
+import { PushTap } from "@/lib/push";
 import { SessionProvider } from "@/lib/session";
 
 /** A link that starts the app still gets the tabs below it, so there is a way back. */
@@ -31,6 +33,7 @@ export default function Layout() {
         <Stack.Screen name="reviews" options={{ title: "모임 후기" }} />
         <Stack.Screen name="waitlist" options={{ title: "대기 등록" }} />
       </Stack>
+      {Platform.OS !== "web" && <PushTap />}
     </SessionProvider>
   );
 }

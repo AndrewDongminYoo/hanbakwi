@@ -1,7 +1,7 @@
-import { formatDate, formatDateTime, formatWon, GENDER_NAMES } from "@hanbakwi/domain";
+import { couponLabel, formatDate, formatDateTime, formatWon, GENDER_NAMES } from "@hanbakwi/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InviteForm, LogoutButton } from "@/components/MyActions";
+import { AdConsent, InviteForm, LogoutButton } from "@/components/MyActions";
 import { me } from "@/server/service";
 import { memberContext } from "@/server/session";
 
@@ -46,11 +46,7 @@ export default async function Page() {
           {my.coupons.length === 0 ? (
             <p className="muted">쓸 수 있는 쿠폰이 없어요.</p>
           ) : (
-            my.coupons.map((c) => (
-              <p key={c.id}>
-                {c.label} <strong>{c.percent}%</strong>
-              </p>
-            ))
+            my.coupons.map((c) => <p key={c.id}>{couponLabel(c)}</p>)
           )}
         </div>
       </section>
@@ -69,10 +65,18 @@ export default async function Page() {
       </section>
       <section>
         <h2>알림</h2>
+        <div className="box">
+          <AdConsent on={my.adConsentAt !== null} />
+          <p className="muted">
+            예전에 참여한 분께 드리는 할인 소식을 보내요. 언제든 여기에서 끌 수 있어요.
+          </p>
+        </div>
         {my.notifications.length === 0 && <p className="muted">새로운 알림이 없어요.</p>}
         {my.notifications.map((n) => (
           <div className="box" key={n.id}>
-            <p>{n.meetupId ? <Link href={`/meetups/${n.meetupId}`}>{n.text}</Link> : n.text}</p>
+            <p className="notice">
+              {n.meetupId ? <Link href={`/meetups/${n.meetupId}`}>{n.text}</Link> : n.text}
+            </p>
             <p className="muted">{formatDate(n.createdAt)}</p>
           </div>
         ))}

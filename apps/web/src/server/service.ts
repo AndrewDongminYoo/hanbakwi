@@ -34,6 +34,7 @@ import {
   seatsLeft,
   settledState,
   toCard,
+  usableCoupons,
   type Coupon,
   type Filter,
   type Gender,
@@ -57,21 +58,21 @@ import {
   type ScheduleState,
   type WaitlistItem,
 } from "@hanbakwi/domain";
-import type { User } from "./auth.ts";
+import { hash, type User } from "./auth.ts";
 import { transaction, type Db } from "./db.ts";
 
 type Param = number | string | null;
 // node:sqlite rows have no prototype, and React refuses to pass such objects to client components.
-const all = <T>(db: Db, sql: string, ...params: Param[]) =>
+export const all = <T>(db: Db, sql: string, ...params: Param[]) =>
   db
     .prepare(sql)
     .all(...params)
     .map((row) => ({ ...row })) as unknown as T[];
-const one = <T>(db: Db, sql: string, ...params: Param[]) => {
+export const one = <T>(db: Db, sql: string, ...params: Param[]) => {
   const row = db.prepare(sql).get(...params);
   return (row && { ...row }) as unknown as T | undefined;
 };
-const run = (db: Db, sql: string, ...params: Param[]) => db.prepare(sql).run(...params);
+export const run = (db: Db, sql: string, ...params: Param[]) => db.prepare(sql).run(...params);
 
 const notFound = (what: string) => new ApiError(404, "notFound", `${what} 찾을 수 없어요.`);
 
@@ -103,13 +104,13 @@ function toMeetup(r: MeetupRow): Meetup {
 
 const loadMeetups = (db: Db) => all<MeetupRow>(db, "SELECT * FROM meetups").map(toMeetup);
 
-function loadMeetup(db: Db, id: string): Meetup {
+export function loadMeetup(db: Db, id: string): Meetup {
   const row = one<MeetupRow>(db, "SELECT * FROM meetups WHERE id = ?", id);
   if (!row) throw notFound("모임을");
   return toMeetup(row);
 }
 
-interface ScheduleRow {
+export interface ScheduleRow {
   id: string;
   meetup_id: string;
   starts_at: number;
@@ -131,12 +132,12 @@ interface ScheduleRow {
   taken_female: number;
 }
 
-const SCHEDULE_SQL = `SELECT s.*,
+export const SCHEDULE_SQL = `SELECT s.*,
   (SELECT count(*) FROM orders o JOIN users u ON u.id = o.user_id WHERE o.schedule_id = s.id AND o.status = 'paid' AND u.gender = 'male') AS taken_male,
   (SELECT count(*) FROM orders o JOIN users u ON u.id = o.user_id WHERE o.schedule_id = s.id AND o.status = 'paid' AND u.gender = 'female') AS taken_female
   FROM schedules s`;
 
-function toSchedule(r: ScheduleRow, now: number): Schedule {
+export function toSchedule(r: ScheduleRow, now: number): Schedule {
   const price = (g: Gender) =>
     priceAt(
       {
@@ -175,19 +176,21 @@ const upcomingSchedules = (db: Db, now: number) =>
     now
   ).map((r) => toSchedule(r, now));
 
-function loadSchedule(db: Db, id: string, now: number): Schedule {
+export function loadSchedule(db: Db, id: string, now: number): Schedule {
   const row = one<ScheduleRow>(db, `${SCHEDULE_SQL} WHERE s.id = ?`, id);
   if (!row) throw notFound("일정을");
   return toSchedule(row, now);
 }
 
-const loadPenalties = (db: Db, userId: string) =>
+export const loadPenalties = (db: Db, userId: string) =>
   all<Penalty>(db, "SELECT kind, at FROM penalties WHERE user_id = ?", userId);
-const loadCoupons = (db: Db, userId: string) =>
+const loadCoupons = (db: Db, userId: string, now: number) =>
   all<Coupon>(
     db,
-    "SELECT id, label, percent, NULL AS scheduleId, NULL AS expiresAt FROM coupons WHERE user_id = ? AND order_id IS NULL",
-    userId
+    `SELECT id, label, percent, schedule_id AS scheduleId, expires_at AS expiresAt FROM coupons
+    WHERE user_id = ? AND order_id IS NULL AND (expires_at IS NULL OR expires_at > ?)`,
+    userId,
+    now
   );
 const creditBalance = (db: Db, userId: string) =>
   one<{ total: number }>(
@@ -208,7 +211,13 @@ function addCredit(db: Db, userId: string, amount: number, orderId: string, now:
     );
 }
 
-function notify(db: Db, userId: string, text: string, meetupId: string | null, now: number): void {
+export function notify(
+  db: Db,
+  userId: string,
+  text: string,
+  meetupId: string | null,
+  now: number
+): void {
   run(
     db,
     "INSERT INTO notifications (user_id, text, meetup_id, created_at) SELECT id, ?, ?, ? FROM users WHERE id = ? AND npc = 0",
@@ -403,9 +412,15 @@ export function roster(db: Db, scheduleId: string, now: number): Roster {
 // --- Member --------------------------------------------------------------
 
 export function me(db: Db, user: User, now: number): Me {
+  const consent = one<{ at: number | null }>(
+    db,
+    "SELECT ad_consent_at AS at FROM users WHERE id = ?",
+    user.id
+  );
   return {
+    adConsentAt: consent?.at ?? null,
     birthYear: user.birthYear,
-    coupons: loadCoupons(db, user.id),
+    coupons: loadCoupons(db, user.id, now),
     credit: creditBalance(db, user.id),
     gender: user.gender,
     id: user.id,
@@ -420,6 +435,24 @@ export function me(db: Db, user: User, now: number): Me {
     ),
     restriction: restrictionAt(loadPenalties(db, user.id), now),
   };
+}
+
+export function setAdConsent(db: Db, user: User, on: boolean, now: number): void {
+  run(db, "UPDATE users SET ad_consent_at = ? WHERE id = ?", on ? now : null, user.id);
+}
+
+/** A push token belongs to an installation, so it moves to the last member who signed in there. */
+export function registerDevice(db: Db, user: User, sessionToken: string, token: string): void {
+  if (!/^(Expo|Exponent)PushToken\[[\w-]+\]$/.test(token))
+    throw new ApiError(400, "pushToken", "알림을 등록하지 못했어요.");
+  run(
+    db,
+    `INSERT INTO push_tokens (token, user_id, session_hash) VALUES (?, ?, ?)
+    ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, session_hash = excluded.session_hash`,
+    token,
+    user.id,
+    hash(sessionToken)
+  );
 }
 
 const INVITE_PERCENT = 20;
@@ -618,13 +651,14 @@ export interface QuoteInput {
 export function quote(db: Db, user: User, input: QuoteInput, now: number): Payment {
   const s = loadSchedule(db, input.scheduleId, now);
   const coupon = input.couponId
-    ? loadCoupons(db, user.id).find((c) => c.id === input.couponId)
+    ? usableCoupons(loadCoupons(db, user.id, now), s.id, now).find((c) => c.id === input.couponId)
     : null;
   if (coupon === undefined) throw new ApiError(409, "coupon", "사용할 수 없는 쿠폰이에요.");
   return quotePayment(
     s.price[user.gender],
     coupon,
-    input.useCredit ? creditBalance(db, user.id) : 0
+    input.useCredit ? creditBalance(db, user.id) : 0,
+    s.listPrice[user.gender]
   );
 }
 
@@ -661,7 +695,15 @@ export function createOrder(
       payment.cash,
       now
     );
-    if (input.couponId) run(db, "UPDATE coupons SET order_id = ? WHERE id = ?", id, input.couponId);
+    // An offer that saved nothing stays with the member.
+    if (input.couponId)
+      run(
+        db,
+        "UPDATE coupons SET order_id = ? WHERE id = ? AND (schedule_id IS NULL OR ? > 0)",
+        id,
+        input.couponId,
+        payment.couponDiscount
+      );
     addCredit(db, user.id, -payment.creditUsed, id, now);
     run(db, "DELETE FROM waitlist WHERE user_id = ? AND schedule_id = ?", user.id, s.id);
     if (s.state === "confirmed") {

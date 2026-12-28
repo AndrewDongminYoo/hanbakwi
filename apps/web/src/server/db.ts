@@ -5,12 +5,16 @@ import { seed } from "./seed.ts";
 
 export type Db = DatabaseSync;
 
+/** The schema has no migrations. Raise this number with every change to it. */
+const SCHEMA_VERSION = 1;
+
 const SCHEMA = `
 CREATE TABLE users (
   id TEXT PRIMARY KEY, phone TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
   birth_year INTEGER NOT NULL, gender TEXT NOT NULL CHECK (gender IN ('male','female')),
   job_group TEXT NOT NULL, invite_code TEXT NOT NULL UNIQUE, invited_by TEXT REFERENCES users(id),
-  invite_rewarded INTEGER NOT NULL DEFAULT 0, npc INTEGER NOT NULL DEFAULT 0
+  invite_rewarded INTEGER NOT NULL DEFAULT 0, npc INTEGER NOT NULL DEFAULT 0,
+  ad_consent_at INTEGER
 );
 CREATE TABLE login_codes (phone TEXT PRIMARY KEY, code TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires_at INTEGER NOT NULL);
@@ -34,12 +38,23 @@ CREATE TABLE orders (
 );
 CREATE UNIQUE INDEX one_active_order ON orders (user_id, schedule_id) WHERE status = 'paid';
 CREATE INDEX orders_schedule ON orders (schedule_id, status);
-CREATE TABLE coupons (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), label TEXT NOT NULL, percent INTEGER NOT NULL, order_id TEXT REFERENCES orders(id), earned_by_order TEXT REFERENCES orders(id), revoked INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE coupons (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), label TEXT NOT NULL, percent INTEGER NOT NULL, order_id TEXT REFERENCES orders(id), earned_by_order TEXT REFERENCES orders(id), revoked INTEGER NOT NULL DEFAULT 0, schedule_id TEXT REFERENCES schedules(id), expires_at INTEGER);
 CREATE TABLE credits (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), amount INTEGER NOT NULL, order_id TEXT REFERENCES orders(id), created_at INTEGER NOT NULL);
 CREATE TABLE penalties (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE bookmarks (user_id TEXT NOT NULL REFERENCES users(id), meetup_id TEXT NOT NULL REFERENCES meetups(id), PRIMARY KEY (user_id, meetup_id));
 CREATE TABLE waitlist (user_id TEXT NOT NULL REFERENCES users(id), schedule_id TEXT NOT NULL REFERENCES schedules(id), PRIMARY KEY (user_id, schedule_id));
 CREATE TABLE notifications (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), text TEXT NOT NULL, meetup_id TEXT, created_at INTEGER NOT NULL);
+CREATE TABLE offers (
+  id TEXT PRIMARY KEY, schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id),
+  coupon_id TEXT NOT NULL REFERENCES coupons(id), created_at INTEGER NOT NULL,
+  push TEXT NOT NULL CHECK (push IN ('accepted','failed','none')), UNIQUE (schedule_id, user_id)
+);
+CREATE TABLE push_tokens (
+  token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
+  session_hash TEXT NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE
+);
+CREATE TABLE admin_sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
+CREATE TABLE admin_failures (at INTEGER NOT NULL);
 CREATE TABLE picks (schedule_id TEXT NOT NULL REFERENCES schedules(id), from_user TEXT NOT NULL REFERENCES users(id), to_user TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (schedule_id, from_user, to_user));
 CREATE TABLE pick_submissions (schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (schedule_id, user_id));
 CREATE TABLE reviews (id TEXT PRIMARY KEY, meetup_id TEXT NOT NULL REFERENCES meetups(id), author TEXT NOT NULL, rating INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
@@ -50,8 +65,15 @@ export function openDb(path: string, now: number): Db {
   db.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
   transaction(db, () => {
     const ready = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'users'").get();
-    if (ready) return;
+    if (ready) {
+      const row = db.prepare("SELECT user_version AS version FROM pragma_user_version").get();
+      if (row?.version === SCHEMA_VERSION) return;
+      throw new Error(
+        `The sample database ${path} has an old format. Stop the server and run: pnpm --filter @hanbakwi/web reset-data`
+      );
+    }
     db.exec(SCHEMA);
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     seed(db, now);
   });
   return db;

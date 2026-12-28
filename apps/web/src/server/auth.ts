@@ -42,7 +42,7 @@ function requireDemo(): void {
   }
 }
 
-const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");

@@ -279,11 +279,12 @@ export const styles = StyleSheet.create({
   },
   chip: {
     borderColor: colors.line,
-    borderRadius: 99,
+    borderRadius: 22,
     borderWidth: 1,
     justifyContent: "center",
     minHeight: 44,
     paddingHorizontal: 16,
+    paddingVertical: 9,
   },
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   close: { alignItems: "center", height: 44, justifyContent: "center", width: 44 },

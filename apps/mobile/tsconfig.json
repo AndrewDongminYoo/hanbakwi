@@ -7,5 +7,5 @@
     "paths": { "@/*": ["./src/*"] },
     "strict": true
   },
-  "include": ["src", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": ["app.config.ts", "src", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }

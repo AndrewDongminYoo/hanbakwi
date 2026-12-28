@@ -9,3 +9,7 @@ expo-env.d.ts
 ios/
 next-env.d.ts
 *.tsbuildinfo
+
+# Local settings and Firebase files
+.env*.local
+google-services.json

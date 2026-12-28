@@ -1,4 +1,12 @@
-import { ApiError, parseFilter, type IdentityInput } from "@hanbakwi/domain";
+import { ApiError, parseFilter, type Gender, type IdentityInput } from "@hanbakwi/domain";
+import {
+  ADMIN_COOKIE,
+  ADMIN_HOURS,
+  adminEnabled,
+  adminLogin,
+  adminLogout,
+  isAdmin,
+} from "./admin.ts";
 import {
   logout,
   requestCode,
@@ -9,14 +17,18 @@ import {
   type User,
 } from "./auth.ts";
 import type { Db } from "./db.ts";
+import { sendOffers } from "./offers.ts";
+import { createSendPush, type SendPush } from "./push.ts";
 import * as service from "./service.ts";
 
 interface Context {
+  adminToken: string | null;
   body: Record<string, unknown>;
   db: Db;
   now: number;
   params: string[];
   request: Request;
+  sendPush: SendPush;
   token: string | null;
   url: URL;
   user: User | null;
@@ -33,17 +45,24 @@ function amount(value: unknown): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value)) throw bad();
   return value;
 }
-function texts(value: unknown): string[] {
-  if (!Array.isArray(value) || value.length > 20) throw bad();
+function texts(value: unknown, max = 20): string[] {
+  if (!Array.isArray(value) || value.length > max) throw bad();
   return value.map(text);
+}
+function genderOf(value: unknown): Gender {
+  if (value !== "male" && value !== "female") throw bad();
+  return value;
 }
 function identity(value: unknown): IdentityInput | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== "object") throw bad();
   const v = value as Record<string, unknown>;
-  const gender = text(v.gender);
-  if (gender !== "male" && gender !== "female") throw bad();
-  return { birthDate: text(v.birthDate), gender, jobGroup: text(v.jobGroup), name: text(v.name) };
+  return {
+    birthDate: text(v.birthDate),
+    gender: genderOf(v.gender),
+    jobGroup: text(v.jobGroup),
+    name: text(v.name),
+  };
 }
 const quoteInput = (body: Record<string, unknown>) => ({
   couponId: body.couponId === null ? null : text(body.couponId),
@@ -54,6 +73,18 @@ const quoteInput = (body: Record<string, unknown>) => ({
 function member(c: Context): User {
   if (!c.user) throw new ApiError(401, "signInRequired", "로그인이 필요해요.");
   return c.user;
+}
+const MAX_RECIPIENTS = 500;
+
+const missing = () => new ApiError(404, "notFound", "찾을 수 없는 주소예요.");
+/** Without a password the operator routes do not exist. */
+function requireAdminEnabled(): void {
+  if (!adminEnabled()) throw missing();
+}
+function requireOperator(c: Context): void {
+  requireAdminEnabled();
+  if (!isAdmin(c.db, c.adminToken, c.now))
+    throw new ApiError(401, "adminSignInRequired", "운영자 로그인이 필요해요.");
 }
 const id = (c: Context) => c.params[0] ?? "";
 const done = { ok: true };
@@ -89,6 +120,39 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     (c) => (member(c), service.roster(c.db, id(c), c.now)),
   ],
   ["GET", /^\/waitlist$/, (c) => service.listWaitlist(c.db, member(c), c.now)],
+  [
+    "POST",
+    /^\/admin\/login$/,
+    (c) => ({ adminToken: adminLogin(c.db, text(c.body.password), c.now) }),
+  ],
+  [
+    "POST",
+    /^\/admin\/logout$/,
+    (c) => {
+      requireAdminEnabled();
+      adminLogout(c.db, c.adminToken);
+      return done;
+    },
+  ],
+  [
+    "POST",
+    /^\/admin\/offers$/,
+    (c) => {
+      requireOperator(c);
+      return sendOffers(
+        c.db,
+        {
+          gender: genderOf(c.body.gender),
+          percent: amount(c.body.percent),
+          scheduleId: text(c.body.scheduleId),
+          text: text(c.body.text),
+          userIds: texts(c.body.userIds, MAX_RECIPIENTS),
+        },
+        c.now,
+        c.sendPush
+      );
+    },
+  ],
   ["POST", /^\/auth\/logout$/, (c) => (logout(c.db, c.token), done)],
   ["POST", /^\/auth\/request$/, (c) => requestCode(c.db, text(c.body.phone), c.now)],
   [
@@ -161,17 +225,30 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
 function readToken(request: Request): string | null {
   const bearer = request.headers.get("authorization")?.match(/^Bearer ([\w-]+)$/)?.[1];
   if (bearer) return bearer;
-  return (
-    request.headers.get("cookie")?.match(new RegExp(`(?:^|; )${SESSION_COOKIE}=([\\w-]+)`))?.[1] ??
-    null
-  );
+  return readCookie(request, SESSION_COOKIE);
+}
+
+function readCookie(request: Request, name: string): string | null {
+  return request.headers.get("cookie")?.match(new RegExp(`(?:^|; )${name}=([\\w-]+)`))?.[1] ?? null;
+}
+
+/** The pages and the API have different prefixes, so the path covers both. */
+function adminCookie(token: string, maxAge: number, secure: boolean): string {
+  return `${ADMIN_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
 
 function sessionCookie(token: string, maxAge: number, secure: boolean): string {
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
 
-export async function handle(request: Request, db: Db, now: number): Promise<Response> {
+const sendWithExpo = createSendPush(fetch);
+
+export async function handle(
+  request: Request,
+  db: Db,
+  now: number,
+  sendPush: SendPush = sendWithExpo
+): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api/, "");
   try {
@@ -190,18 +267,26 @@ export async function handle(request: Request, db: Db, now: number): Promise<Res
       service.settle(db, now);
       const token = readToken(request);
       const context: Context = {
+        adminToken: readCookie(request, ADMIN_COOKIE),
         body,
         db,
         now,
         params: match.slice(1),
         request,
+        sendPush,
         token,
         url,
         user: userByToken(db, token, now),
       };
-      const result = handler(context);
+      const result = await handler(context);
       const headers = new Headers({ "cache-control": "no-store" });
       const secure = url.protocol === "https:";
+      if (path === "/admin/login") {
+        const { adminToken } = result as { adminToken: string };
+        headers.append("set-cookie", adminCookie(adminToken, ADMIN_HOURS * 3600, secure));
+        return Response.json(done, { headers });
+      }
+      if (path === "/admin/logout") headers.append("set-cookie", adminCookie("", 0, secure));
       if (path === "/auth/logout") headers.append("set-cookie", sessionCookie("", 0, secure));
       if (path === "/auth/verify") {
         const login = result as ReturnType<typeof verifyCode>;
@@ -213,7 +298,7 @@ export async function handle(request: Request, db: Db, now: number): Promise<Res
       }
       return Response.json(result, { headers });
     }
-    throw new ApiError(404, "notFound", "찾을 수 없는 주소예요.");
+    throw missing();
   } catch (error) {
     if (error instanceof ApiError)
       return Response.json({ code: error.code, message: error.message }, { status: error.status });

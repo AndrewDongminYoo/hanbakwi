@@ -11,6 +11,7 @@ import {
   type ScheduleView,
 } from "@hanbakwi/domain";
 import { openDb } from "../src/server/db.ts";
+import type { PushMessage, PushResult } from "../src/server/push.ts";
 import { handle } from "../src/server/router.ts";
 
 export const START = kstTime(parseDayKey("2027-03-10") ?? 0, 12);
@@ -19,13 +20,18 @@ export const consents = CONSENTS.map((c) => c.id);
 export function app() {
   const db = openDb(":memory:", START);
   const clock = { now: START };
+  const push = {
+    answer: (_: PushMessage): PushResult => "accepted",
+    sent: [] as PushMessage[],
+  };
   async function call<T>(
     method: string,
     path: string,
     token: string | null,
-    body?: unknown
+    body?: unknown,
+    extra: Record<string, string> = {}
   ): Promise<{ data: T; headers: Headers; status: number }> {
-    const headers: Record<string, string> = { "x-client": "native" };
+    const headers: Record<string, string> = { "x-client": "native", ...extra };
     if (token) headers.authorization = `Bearer ${token}`;
     if (method === "POST") headers["content-type"] = "application/json";
     const request = new Request(`http://test/api${path}`, {
@@ -33,7 +39,10 @@ export function app() {
       headers,
       method,
     });
-    const response = await handle(request, db, clock.now);
+    const response = await handle(request, db, clock.now, async (messages) => {
+      push.sent.push(...messages);
+      return messages.map((m) => push.answer(m));
+    });
     return {
       data: (await response.json()) as T,
       headers: response.headers,
@@ -80,6 +89,12 @@ export function app() {
       expectedCash: quote.data.cash,
     });
   }
+  /** Signs in as the operator and returns the cookie. */
+  async function operator(password: string): Promise<string> {
+    const login = await call("POST", "/admin/login", null, { password });
+    assert.equal(login.status, 200);
+    return login.headers.get("set-cookie")?.split(";")[0] ?? "";
+  }
   const me = async (token: string) => (await call<Me>("GET", "/me", token)).data;
-  return { buy, call, clock, db, join, me, onDay, schedules };
+  return { buy, call, clock, db, join, me, onDay, operator, push, schedules };
 }

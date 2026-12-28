@@ -1,0 +1,54 @@
+export interface PushMessage {
+  body: string;
+  /** The Android channel that the app creates. */
+  channelId: "offers";
+  data: { meetupId: string };
+  title: string;
+  to: string;
+}
+
+/** `accepted` means that the push service took the message. It does not mean arrival. */
+export type PushResult = "accepted" | "failed" | "unregistered";
+
+/** One result per message, in the same order. Never rejects. */
+export type SendPush = (messages: PushMessage[]) => Promise<PushResult[]>;
+
+const ENDPOINT = "https://exp.host/--/api/v2/push/send";
+const MAX_PER_REQUEST = 100;
+const TIMEOUT = 10_000;
+
+interface Ticket {
+  details?: { error?: string };
+  status?: string;
+}
+
+function toResult(ticket: Ticket | undefined): PushResult {
+  if (ticket?.status === "ok") return "accepted";
+  return ticket?.details?.error === "DeviceNotRegistered" ? "unregistered" : "failed";
+}
+
+export function createSendPush(fetcher: typeof fetch): SendPush {
+  async function sendBatch(batch: PushMessage[]): Promise<PushResult[]> {
+    try {
+      const response = await fetcher(ENDPOINT, {
+        body: JSON.stringify(batch),
+        headers: { accept: "application/json", "content-type": "application/json" },
+        method: "POST",
+        signal: AbortSignal.timeout(TIMEOUT),
+      });
+      if (!response.ok) throw new Error(`The push service answered ${response.status}`);
+      const { data } = (await response.json()) as { data: Ticket[] };
+      return batch.map((_, i) => toResult(data[i]));
+    } catch (error) {
+      console.error("Push request failed", error);
+      return batch.map(() => "failed");
+    }
+  }
+
+  return async (messages) => {
+    const batches: Array<Promise<PushResult[]>> = [];
+    for (let i = 0; i < messages.length; i += MAX_PER_REQUEST)
+      batches.push(sendBatch(messages.slice(i, i + MAX_PER_REQUEST)));
+    return (await Promise.all(batches)).flat();
+  };
+}

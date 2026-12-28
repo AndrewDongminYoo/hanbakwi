@@ -127,6 +127,61 @@ export interface MatchSession {
   people: MatchPerson[];
 }
 
+export interface OfferCounts {
+  offered: number;
+  /** Taken by the push service. This does not mean arrival. */
+  accepted: number;
+  failed: number;
+  noDevice: number;
+  /** Members who applied after the offer and still hold a paid order. */
+  applied: number;
+}
+
+export interface AdminSchedule {
+  id: string;
+  meetupId: string;
+  title: string;
+  startsAt: number;
+  daysLeft: number;
+  /** When the meetup is confirmed or cancelled. Offers end at the same time. */
+  deadline: number;
+  taken: PerGender<number>;
+  capacity: PerGender<number>;
+  short: Gender[];
+  offers: OfferCounts;
+}
+
+export interface OfferRecipient {
+  id: string;
+  name: string;
+  birthBand: string;
+  lastAttendedAt: number;
+  hasDevice: boolean;
+}
+
+export interface OfferDraft {
+  schedule: AdminSchedule;
+  gender: Gender;
+  recipients: OfferRecipient[];
+  /** People left out only because they did not agree to advertising. */
+  withoutConsent: number;
+  freeSeats: number;
+  listPrice: number;
+  currentPrice: number;
+  /** Price without the early bird. */
+  regularPrice: number;
+}
+
+export interface OfferInput {
+  scheduleId: string;
+  gender: Gender;
+  percent: number;
+  text: string;
+  userIds: string[];
+}
+
+export type OfferResult = Omit<OfferCounts, "applied"> & { skipped: number };
+
 export interface IdentityInput {
   name: string;
   birthDate: string;
@@ -179,6 +234,8 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
   }
   type Ok = { ok: true };
   return {
+    adminLogin: (password: string) => call<Ok>("POST", "/admin/login", { password }),
+    adminLogout: () => call<Ok>("POST", "/admin/logout", {}),
     bookmark: (meetupId: string, on: boolean) =>
       call<Ok>(on ? "PUT" : "DELETE", `/bookmarks/${meetupId}`),
     bookmarks: () => call<MeetupList>("GET", "/bookmarks"),
@@ -208,6 +265,7 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     registerInvite: (code: string) => call<Ok>("POST", "/invite", { code }),
     reviews: () => call<Review[]>("GET", "/reviews"),
     roster: (scheduleId: string) => call<Roster>("GET", `/schedules/${scheduleId}/roster`),
+    sendOffers: (input: OfferInput) => call<OfferResult>("POST", "/admin/offers", input),
     setAdConsent: (on: boolean) => call<Ok>(on ? "PUT" : "DELETE", "/ad-consent"),
     submitPicks: (scheduleId: string, ids: string[]) =>
       call<MatchSession>("POST", `/matches/${scheduleId}/picks`, { ids }),

@@ -198,6 +198,22 @@ const MEETUPS: Array<{
     slots: [{ at: [12, 14] }],
     title: "춘천 산책 취향 모임",
   },
+  // At risk on the first day: too few women, then too few men.
+  {
+    price: [49000, 35000],
+    program: "theme",
+    region: "samseong",
+    slots: [{ at: [4, 19], free: [3, 8] }],
+    title: "삼성 와인 취향 모임",
+  },
+  {
+    early: 10000,
+    price: [49000, 35000],
+    program: "theme",
+    region: "gwanghwamun",
+    slots: [{ at: [4, 20], born: [1970, 2007], free: [8, 3] }],
+    title: "광화문 보드게임 모임",
+  },
 ];
 
 const FREE: Array<[number, number]> = [
@@ -292,6 +308,7 @@ export function seed(db: Db, now: number): void {
       fillSeats(db, scheduleId, "female", CAPACITY - freeWomen, serial * 5, now);
     });
   });
+  addPastSchedule(db, today, now);
   const addReview = db.prepare("INSERT INTO reviews VALUES (?, ?, ?, ?, ?, ?)");
   REVIEWS.forEach(([mi, author, rating, text], i) => {
     addReview.run(
@@ -303,6 +320,20 @@ export function seed(db: Db, now: number): void {
       now - (i * 6 + 3) * DAY
     );
   });
+}
+
+/** People who attended before. Two out of three agreed to advertising. */
+function addPastSchedule(db: Db, today: number, now: number): void {
+  db.prepare(
+    `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female)
+    VALUES ('past', 'm01', ?, 'confirmed', '성수 샘플 장소', 49000, 35000, ?, ?)`
+  ).run(kstTime(today - 7, 19), CAPACITY, CAPACITY);
+  const consent = db.prepare("UPDATE users SET ad_consent_at = ? WHERE id = ?");
+  for (const gender of ["male", "female"] as const) {
+    fillSeats(db, "past", gender, 10, 0, now - 7 * DAY);
+    for (let i = 0; i < PEOPLE_PER_GENDER; i += 1)
+      if (i % 3 !== 2) consent.run(now - 30 * DAY, personId(gender, i));
+  }
 }
 
 function fillSeats(

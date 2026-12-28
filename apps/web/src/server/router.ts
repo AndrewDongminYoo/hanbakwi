@@ -59,6 +59,7 @@ const id = (c: Context) => c.params[0] ?? "";
 const done = { ok: true };
 
 const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
+  ["DELETE", /^\/ad-consent$/, (c) => (service.setAdConsent(c.db, member(c), false, c.now), done)],
   [
     "DELETE",
     /^\/bookmarks\/([\w-]+)$/,
@@ -100,6 +101,11 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
         c.now
       ),
   ],
+  [
+    "POST",
+    /^\/devices$/,
+    (c) => (service.registerDevice(c.db, member(c), c.token ?? "", text(c.body.token)), done),
+  ],
   ["POST", /^\/invite$/, (c) => (service.registerInvite(c.db, member(c), text(c.body.code)), done)],
   [
     "POST",
@@ -139,6 +145,7 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     (c) => service.changeOrder(c.db, member(c), id(c), { credit: amount(c.body.credit) }, c.now),
   ],
   ["POST", /^\/quote$/, (c) => service.quote(c.db, member(c), quoteInput(c.body), c.now)],
+  ["PUT", /^\/ad-consent$/, (c) => (service.setAdConsent(c.db, member(c), true, c.now), done)],
   [
     "PUT",
     /^\/bookmarks\/([\w-]+)$/,

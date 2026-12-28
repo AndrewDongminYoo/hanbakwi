@@ -10,6 +10,8 @@ export interface Me {
   birthYear: number;
   gender: Gender;
   jobGroup: string;
+  /** When the member agreed to advertising, or null. */
+  adConsentAt: number | null;
   credit: number;
   coupons: Coupon[];
   inviteCode: string;
@@ -202,9 +204,11 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
       call<Payment>("POST", "/quote", input),
     recommendations: () => call<Recommendations>("GET", "/recommendations"),
     requestCode: (phone: string) => call<{ demoCode: string }>("POST", "/auth/request", { phone }),
+    registerDevice: (token: string) => call<Ok>("POST", "/devices", { token }),
     registerInvite: (code: string) => call<Ok>("POST", "/invite", { code }),
     reviews: () => call<Review[]>("GET", "/reviews"),
     roster: (scheduleId: string) => call<Roster>("GET", `/schedules/${scheduleId}/roster`),
+    setAdConsent: (on: boolean) => call<Ok>(on ? "PUT" : "DELETE", "/ad-consent"),
     submitPicks: (scheduleId: string, ids: string[]) =>
       call<MatchSession>("POST", `/matches/${scheduleId}/picks`, { ids }),
     verify: (phone: string, code: string, identity?: IdentityInput) =>

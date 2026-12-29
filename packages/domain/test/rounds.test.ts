@@ -4,6 +4,7 @@ import {
   checkInOpen,
   checkInText,
   firstRound,
+  formatLeft,
   hasRounds,
   HOUR,
   kstTime,
@@ -104,6 +105,17 @@ test("each pair meets exactly once, and the plan agrees from both sides", () => 
     assert.equal(met.length, men * women);
     assert.equal(new Set(met).size, men * women);
   }
+});
+
+test("the time left is rounded up to a second and never negative", () => {
+  assert.deepEqual([ROUND_MS, 65_001, 5000, 1, 0, -5].map(formatLeft), [
+    "10:00",
+    "1:06",
+    "0:05",
+    "0:01",
+    "0:00",
+    "0:00",
+  ]);
 });
 
 test("only our own check-in text is read", () => {

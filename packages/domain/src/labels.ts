@@ -26,6 +26,12 @@ export function birthBand(birthYear: number): string {
   return `${String(Math.floor((birthYear % 100) / 10) * 10).padStart(2, "0")}년대 ${third}`;
 }
 
+/** Time left as minutes and seconds, for example "9:05". */
+export function formatLeft(ms: number): string {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 /** Tells the member what cancelling now will cost, before they confirm. */
 export function cancelWarning(
   kind: PenaltyKind | null,

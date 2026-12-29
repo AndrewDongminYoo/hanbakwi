@@ -1,4 +1,4 @@
-import { ApiError } from "@hanbakwi/domain";
+import { ApiError, elapsed, type Moment } from "@hanbakwi/domain";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
@@ -8,13 +8,12 @@ const POLL_MS = 5000;
 
 export interface Answer<T> {
   data: T;
-  /**
-   * When the request was sent, on a clock that nobody can change. A countdown
-   * from here cannot be too long, also when the answer was slow.
-   */
-  sentAt: number;
-  receivedAt: number;
+  /** A countdown from here cannot be too long, also when the answer was slow. */
+  sentAt: Moment;
+  receivedAt: Moment;
 }
+
+const moment = (): Moment => ({ steady: performance.now(), wall: Date.now() });
 
 /**
  * Asks the server every 5 seconds while the screen is open, and earlier when
@@ -23,19 +22,15 @@ export interface Answer<T> {
 export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | null) {
   const [answer, setAnswer] = useState<Answer<T> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** The clock behind `sentAt` stops while the phone sleeps, so an old countdown is wrong. */
-  const [stale, setStale] = useState(false);
   const latest = useRef(0);
-  const sleeps = useRef(0);
 
   const ask = useCallback(async (request: () => Promise<T>): Promise<T> => {
     const id = ++latest.current;
-    const sentAt = performance.now();
+    const sentAt = moment();
     const data = await request();
     if (id === latest.current) {
-      setAnswer({ data, receivedAt: performance.now(), sentAt });
+      setAnswer({ data, receivedAt: moment(), sentAt });
       setError(null);
-      setStale(false);
     }
     return data;
   }, []);
@@ -46,10 +41,10 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
       let run = 0;
       const poll = async (own: number) => {
         let wait = POLL_MS;
-        const sentAt = performance.now();
+        const sentAt = moment();
         try {
           const change = next(await ask(load));
-          const passed = performance.now() - sentAt;
+          const passed = elapsed(sentAt, moment());
           if (change !== null) wait = Math.min(POLL_MS, Math.max(0, change - passed) + 100);
         } catch (e) {
           // Signed out, or the order is gone: the old answer must not stay on the screen.
@@ -67,16 +62,9 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
         void poll(run);
       };
       start();
-      const subscription = AppState.addEventListener("change", (state) => {
-        if (state === "active") return start();
-        stop();
-        if (state === "background") {
-          // An answer from before the sleep must not count as new.
-          latest.current += 1;
-          sleeps.current += 1;
-          setStale(true);
-        }
-      });
+      const subscription = AppState.addEventListener("change", (state) =>
+        state === "active" ? start() : stop()
+      );
       return () => {
         stop();
         subscription.remove();
@@ -85,31 +73,33 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
   );
   /** Sends a change. Its answer is newer than every poll that was sent before it arrived. */
   const act = useCallback(async (request: () => Promise<T>): Promise<void> => {
-    const own = sleeps.current;
-    const sentAt = performance.now();
+    const sentAt = moment();
     const data = await request();
     latest.current += 1;
-    // After a sleep `sentAt` is wrong, so the next poll shows the change.
-    if (own !== sleeps.current) return;
-    setAnswer({ data, receivedAt: performance.now(), sentAt });
+    setAnswer({ data, receivedAt: moment(), sentAt });
     setError(null);
-    setStale(false);
   }, []);
   const reload = useCallback(
     () => ask(load).then(undefined, (e: unknown) => setError(errorMessage(e))),
     [ask, load]
   );
-  return { act, answer, error, reload, stale };
+  return { act, answer, error, reload };
 }
 
 /** Milliseconds left of a duration that the server sent, never below 0. */
 export function useLeft(answer: Answer<unknown> | null, ms: number | null): number {
-  const [now, setNow] = useState(() => performance.now());
+  const [now, setNow] = useState(moment);
   useEffect(() => {
     if (ms === null) return;
-    const clock = setInterval(() => setNow(performance.now()), 500);
-    return () => clearInterval(clock);
+    const tick = () => setNow(moment());
+    const clock = setInterval(tick, 500);
+    const subscription = AppState.addEventListener("change", tick);
+    return () => {
+      clearInterval(clock);
+      subscription.remove();
+    };
   }, [ms]);
   if (!answer || ms === null) return 0;
-  return Math.max(0, ms - (Math.max(now, answer.receivedAt) - answer.sentAt));
+  const { receivedAt, sentAt } = answer;
+  return Math.max(0, ms - Math.max(elapsed(sentAt, now), elapsed(sentAt, receivedAt)));
 }

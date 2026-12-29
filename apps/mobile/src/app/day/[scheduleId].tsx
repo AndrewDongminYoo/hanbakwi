@@ -24,11 +24,11 @@ const nextChange = (day: DayView) => day.round?.remainingMs ?? null;
 function Day({ scheduleId }: { scheduleId: string }) {
   const router = useRouter();
   const load = useCallback(() => api.day(scheduleId), [scheduleId]);
-  const { act, answer, error, reload, stale } = usePoll(load, nextChange);
+  const { act, answer, error, reload } = usePoll(load, nextChange);
   const day = answer?.data;
   const left = useLeft(answer, day?.round?.remainingMs ?? null);
   /** The round is over or unknown until the server answers again. */
-  const unknown = !!day?.round && (stale || left === 0);
+  const unknown = !!day?.round && left === 0;
   if (!day)
     return (
       <Screen>

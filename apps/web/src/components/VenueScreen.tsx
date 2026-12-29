@@ -2,10 +2,12 @@
 
 import {
   checkInText,
+  elapsed,
   formatDateTime,
   formatLeft,
   GENDER_NAMES,
   GENDERS,
+  type Moment,
   type VenueView,
 } from "@hanbakwi/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,15 +17,17 @@ import { Sheet } from "./Sheet";
 
 const POLL_MS = 5000;
 
+const moment = (): Moment => ({ steady: performance.now(), wall: Date.now() });
+
 interface Answer {
   /** When the request was sent, so that a slow answer cannot lengthen a countdown. */
-  sentAt: number;
+  sentAt: Moment;
   view: VenueView;
 }
 
 export function VenueScreen({ scheduleId }: { scheduleId: string }) {
   const [answer, setAnswer] = useState<Answer | null>(null);
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(moment);
   const [error, setError] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -32,11 +36,11 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
 
   const load = useCallback(async (request: () => Promise<VenueView>): Promise<VenueView> => {
     const id = ++latest.current;
-    const sentAt = performance.now();
+    const sentAt = moment();
     const view = await request();
     if (id === latest.current) {
       setAnswer({ sentAt, view });
-      setNow(performance.now());
+      setNow(moment());
       setError(null);
     }
     return view;
@@ -47,12 +51,12 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
     let stopped = false;
     const poll = async () => {
       let wait = POLL_MS;
-      const sentAt = performance.now();
+      const sentAt = moment();
       try {
         const view = await load(() => api.venue(scheduleId));
         // Asks again as soon as the code or the round changes.
         const change = Math.min(view.codeEndsInMs, view.round?.remainingMs ?? POLL_MS);
-        const passed = performance.now() - sentAt;
+        const passed = elapsed(sentAt, moment());
         wait = Math.min(POLL_MS, Math.max(0, change - passed) + 100);
       } catch (e) {
         setError(errorMessage(e));
@@ -60,11 +64,17 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
       if (!stopped) timer = setTimeout(poll, wait);
     };
     void poll();
-    const clock = setInterval(() => setNow(performance.now()), 500);
+    const tick = () => setNow(moment());
+    const clock = setInterval(tick, 500);
+    // A sleeping computer can wake up with an old code on the screen.
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
     return () => {
       stopped = true;
       clearTimeout(timer);
       clearInterval(clock);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
     };
   }, [load, scheduleId]);
 
@@ -78,7 +88,7 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
     );
 
   const { sentAt, view } = answer;
-  const passed = now - sentAt;
+  const passed = elapsed(sentAt, now);
   const codeLeft = view.codeEndsInMs - passed;
   const code = codeLeft > 0 ? view.code : null;
   const roundLeft = (view.round?.remainingMs ?? 0) - passed;
@@ -87,12 +97,12 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
     setBusy(true);
     setStartError(null);
     try {
-      const sentAt = performance.now();
+      const sentAt = moment();
       const view = await api.startRounds(scheduleId);
       // This is newer than every poll that was sent before it arrived.
       latest.current += 1;
       setAnswer({ sentAt, view });
-      setNow(performance.now());
+      setNow(moment());
       setConfirming(false);
     } catch (e) {
       setStartError(errorMessage(e));

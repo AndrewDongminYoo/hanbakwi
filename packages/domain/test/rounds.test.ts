@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   checkInOpen,
   checkInText,
+  elapsed,
   firstRound,
   formatLeft,
   hasRounds,
@@ -116,6 +117,14 @@ test("the time left is rounded up to a second and never negative", () => {
     "0:00",
     "0:00",
   ]);
+});
+
+test("elapsed time covers a sleep and a changed clock", () => {
+  const from = { steady: 100, wall: 5000 };
+  assert.equal(elapsed(from, { steady: 400, wall: 5300 }), 300);
+  assert.equal(elapsed(from, { steady: 110, wall: 65_000 }), 60_000);
+  assert.equal(elapsed(from, { steady: 400, wall: 1000 }), 300);
+  assert.equal(elapsed(from, { steady: 50, wall: 4000 }), 0);
 });
 
 test("only our own check-in text is read", () => {

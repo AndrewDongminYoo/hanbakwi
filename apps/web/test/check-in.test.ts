@@ -26,10 +26,11 @@ type Answer = DayView & { code: string };
 function meetup(a: App, startsAt: number, meetupId = "m01", id = "day") {
   a.db
     .prepare(
-      `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female)
-      VALUES (?, ?, ?, 'confirmed', '테스트 장소', 0, 0, 12, 12)`
+      `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female, check_in_secret)
+      VALUES (?, ?, ?, 'confirmed', '테스트 장소', 0, 0, 12, 12, ?)`
     )
-    .run(id, meetupId, startsAt);
+    // A fixed secret, because two random codes can be equal by chance.
+    .run(id, meetupId, startsAt, `test-secret-of-the-schedule-${id}`);
   const code = (now = a.clock.now) => {
     const row = a.db.prepare("SELECT check_in_secret AS s FROM schedules WHERE id = ?").get(id);
     return checkInCode(String(row?.s), now);
@@ -510,7 +511,11 @@ test("no answer contains the secret or a name of the venue's guests", async () =
   const secret = String(
     a.db.prepare("SELECT check_in_secret AS s FROM schedules WHERE id = 'day'").get()?.s
   );
-  assert.ok(secret.length >= 32);
+  const random = a.db
+    .prepare("SELECT check_in_secret AS s FROM schedules WHERE id IN ('ready', 'past')")
+    .all()
+    .map((row) => String(row.s));
+  assert.ok(random.every((s) => /^[0-9a-f]{64}$/.test(s)) && random[0] !== random[1]);
   const screen = JSON.stringify((await venue(a, cookie)).data);
   assert.ok(!screen.includes("테스트1") && !screen.includes("샘플"));
   for (const path of ["/days/day", "/matches", "/orders", "/meetups/m01", "/me", "/home"])

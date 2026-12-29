@@ -1,7 +1,7 @@
 import { parseCheckInText } from "@hanbakwi/domain";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
-import { Linking, Platform } from "react-native";
+import { AppState, Linking, Platform } from "react-native";
 import { Button, T } from "./ui";
 
 /** Mounted only while it is open, because it asks for the camera. */
@@ -12,7 +12,7 @@ export function CodeScanner({
   onCode: (code: string) => void;
   scheduleId: string;
 }) {
-  const [permission, request] = useCameraPermissions();
+  const [permission, request, refresh] = useCameraPermissions();
   const [broken, setBroken] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const last = useRef<string | null>(null);
@@ -23,6 +23,14 @@ export function CodeScanner({
     asked.current = true;
     request().catch(() => setBroken(true));
   }, [request, undecided]);
+
+  // The member can allow the camera in the system settings and come back.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh().catch(() => setBroken(true));
+    });
+    return () => subscription.remove();
+  }, [refresh]);
 
   function read(text: string) {
     // The camera reports the same code many times each second.

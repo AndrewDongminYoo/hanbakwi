@@ -34,6 +34,11 @@ export default async function Page({ searchParams }: PageProps<"/matching">) {
           </Link>
         ))}
       </nav>
+      {tab !== "past" && sessions.length > 0 && (
+        <p className="demo">
+          모임 시작 30분 전부터 앱에서 체크인해 주세요. 체크인하지 않으면 불참으로 기록될 수 있어요.
+        </p>
+      )}
       {tab === "past" && (
         <p className="demo">상대를 고르고 매칭 결과를 확인하는 일은 앱에서 할 수 있어요.</p>
       )}

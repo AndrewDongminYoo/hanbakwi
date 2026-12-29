@@ -93,7 +93,7 @@ The spec leaves these open, or this plan needs a value **(call)**:
 - `partnerNumber(gender: Gender, number: number, round: number, rounds: number): number`, the number of the other gender at the same table, whether or not that person exists
 - `checkInText(scheduleId: string, code: string): string` and `parseCheckInText(text: string): { scheduleId: string; code: string } | null`
 
-- [ ] **Step 1:** Write `rounds.test.ts` with these cases:
+- [x] **Step 1:** Write `rounds.test.ts` with these cases:
   - The window is closed 1 ms before it opens, open at 30 minutes before the start, and closed at the end.
   - `meetupEnd` for `evening`, for a rotation meetup that is not started, and for one that is started with 6 and with 12 rounds.
   - `roundAt` at the start, 1 ms before and exactly at 10 minutes, and at the end of the last round (null).
@@ -101,10 +101,10 @@ The spec leaves these open, or this plan needs a value **(call)**:
   - The table of the spec for 3 men and 2 women, as literal values.
   - For 6 and 6, 7 and 6, 6 and 7, and 12 and 12: each pair meets exactly once, and no table has two men in one round.
   - `parseCheckInText` returns null for another prefix, a code of 5 digits, and trailing text.
-- [ ] **Step 2:** Run `pnpm --filter @hanbakwi/domain test`. Expected: FAIL, because the module does not exist.
-- [ ] **Step 3:** Implement `rounds.ts` with the two formulas of the spec section "Tables and rests".
-- [ ] **Step 4:** Run the command again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat(domain): add the check-in and round rules`.
+- [x] **Step 2:** Run `pnpm --filter @hanbakwi/domain test`. Expected: FAIL, because the module does not exist.
+- [x] **Step 3:** Implement `rounds.ts` with the two formulas of the spec section "Tables and rests".
+- [x] **Step 4:** Run the command again. Expected: PASS.
+- [x] **Step 5:** Commit `feat(domain): add the check-in and round rules`.
 
 ### Task 2: Check-in on the server
 
@@ -122,11 +122,11 @@ The spec leaves these open, or this plan needs a value **(call)**:
 - Routes: `GET /days/:id`, `POST /days/:id/check-in` with `{ code }`. Client: `day(id)`, `checkIn(id, code)`.
 - Error codes: 404 `notFound` without a paid order, 409 `checkInClosed`, 400 `checkInCode`, 429 `tooManyAttempts`.
 
-- [ ] **Step 1:** Write `check-in.test.ts`: current, previous, older and wrong codes; opening and closing times; a second check-in that keeps the first time and number; another schedule's code; no order; a cancelled order; numbers 1, 2 for each gender separately; no number for `evening`; the 5th wrong code is stored and the 6th attempt is refused also with the correct code; success again after 5 minutes; a body that arrives after the window closed; and no answer of any route contains the secret.
-- [ ] **Step 2:** Run `pnpm --filter @hanbakwi/web test`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Check and store in one transaction. For a wrong code, commit the failure first and then throw.
-- [ ] **Step 4:** Run the command again. Expected: PASS, with the existing tests adapted only to `clock`.
-- [ ] **Step 5:** Commit `feat(web): let members check in with a changing code`.
+- [x] **Step 1:** Write `check-in.test.ts`: current, previous, older and wrong codes; opening and closing times; a second check-in that keeps the first time and number; another schedule's code; no order; a cancelled order; numbers 1, 2 for each gender separately; no number for `evening`; the 5th wrong code is stored and the 6th attempt is refused also with the correct code; success again after 5 minutes; a body that arrives after the window closed; and no answer of any route contains the secret.
+- [x] **Step 2:** Run `pnpm --filter @hanbakwi/web test`. Expected: FAIL.
+- [x] **Step 3:** Implement. Check and store in one transaction. For a wrong code, commit the failure first and then throw.
+- [x] **Step 4:** Run the command again. Expected: PASS, with the existing tests adapted only to `clock`.
+- [x] **Step 5:** Commit `feat(web): let members check in with a changing code`.
 
 ### Task 3: Late, no-show and cancellation
 
@@ -135,11 +135,11 @@ The spec leaves these open, or this plan needs a value **(call)**:
 - `settleArrivals(db: Db, now: number): void`, called by `settle` before its early return.
 - `matchSession` returns `meetupEnd(...)` as `endsAt`.
 
-- [ ] **Step 1:** Add tests: an arrival at exactly 5 minutes has no record, and 1 ms later has `late` with the check-in time; a person without check-in gets `noShow` with the end time; ten later requests add nothing; a request three days later gives the same times; a rotation meetup that was never started writes nothing; an `evening` meetup without any check-in gives everybody a no-show; sample people and the ended meetup of a new member get nothing; after check-in, `POST /orders/:id/cancel` answers 409 `checkedIn`, and the order view has `cancel: null` and `cancelWarning: null`; the picks of a started meetup open at the calculated end.
-- [ ] **Step 2:** Run the web tests. Expected: FAIL.
-- [ ] **Step 3:** Implement. Set `arrivals_settled` in the same transaction as the records, also when nothing is written. `addDemoSession` creates its meetup with the mark already set.
-- [ ] **Step 4:** Run the command again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat(web): record late arrivals and no-shows`.
+- [x] **Step 1:** Add tests: an arrival at exactly 5 minutes has no record, and 1 ms later has `late` with the check-in time; a person without check-in gets `noShow` with the end time; ten later requests add nothing; a request three days later gives the same times; a rotation meetup that was never started writes nothing; an `evening` meetup without any check-in gives everybody a no-show; sample people and the ended meetup of a new member get nothing; after check-in, `POST /orders/:id/cancel` answers 409 `checkedIn`, and the order view has `cancel: null` and `cancelWarning: null`; the picks of a started meetup open at the calculated end.
+- [x] **Step 2:** Run the web tests. Expected: FAIL.
+- [x] **Step 3:** Implement. Set `arrivals_settled` in the same transaction as the records, also when nothing is written. `addDemoSession` creates its meetup with the mark already set.
+- [x] **Step 4:** Run the command again. Expected: PASS.
+- [x] **Step 5:** Commit `feat(web): record late arrivals and no-shows`.
 
 ### Task 4: Start of the rounds and sample data
 
@@ -150,36 +150,36 @@ The spec leaves these open, or this plan needs a value **(call)**:
 - `startRounds(db: Db, scheduleId: string, now: number): VenueView`
 - `interface VenueView { scheduleId; title; startsAt; endsAt; hasRounds; code: string; codeEndsInMs: number; present: PerGender<number>; paid: PerGender<number>; startedAt: number | null; canStart: boolean; plan: { rounds: number; endsAt: number } | null; round: { current: number; total: number; remainingMs: number } | null }`
 - Routes: `GET /admin/venues/:id`, `POST /admin/venues/:id/start`. Client: `venue(id)`, `startRounds(id)`.
-- Sample meetup `m19`: `classic`, title "성수 바로 시작 클래식", confirmed, starts 30 minutes after the data is created, 2 sample men, 2 sample women, no age limit.
+- Sample meetup `m19`: `classic`, title "홍대 바로 시작 클래식", confirmed, starts 30 minutes after the data is created, 2 sample men, 2 sample women, no age limit.
 
-- [ ] **Step 1:** Add tests: 401 without the operator session and 404 without the password for both routes; no start before `startsAt`, at `startsAt + duration`, for `evening`, or without a present person of each gender; a second start returns the first time; the number of rounds counts absent people; sample people are checked in at the start, get the next free numbers and take part in round 1; a late member gets the next number and joins the next round; with one real member of each gender, `m19` gives 3 rounds; the view contains no name; and the at-risk list still has only `m17` and `m18`.
-- [ ] **Step 2:** Run the web tests. Expected: FAIL.
-- [ ] **Step 3:** Implement. Present sample people count for the start condition before they are checked in.
-- [ ] **Step 4:** Run the command again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat(web): let the operator start the rounds`.
+- [x] **Step 1:** Add tests: 401 without the operator session and 404 without the password for both routes; no start before `startsAt`, at `startsAt + duration`, for `evening`, or without a present person of each gender; a second start returns the first time; the number of rounds counts absent people; sample people are checked in at the start, get the next free numbers and take part in round 1; a late member gets the next number and joins the next round; with one real member of each gender, `m19` gives 3 rounds; the view contains no name; and the at-risk list still has only `m17` and `m18`.
+- [x] **Step 2:** Run the web tests. Expected: FAIL.
+- [x] **Step 3:** Implement. Present sample people count for the start condition before they are checked in.
+- [x] **Step 4:** Run the command again. Expected: PASS.
+- [x] **Step 5:** Commit `feat(web): let the operator start the rounds`.
 
 ### Task 5: Operator pages
 
-- [ ] **Step 1:** Run `pnpm --filter @hanbakwi/web add uqr@0.1.3`.
-- [ ] **Step 2:** Add the section "오늘의 모임" at the top of `/admin`, with a link to each venue screen and a text when there is none.
-- [ ] **Step 3:** Add the venue page and `VenueScreen.tsx`: the QR code from `renderSVG(checkInText(...))`, the 6 digits, the seconds until the next code, and present and paid people of each gender. It asks for the state every 5 seconds and when the code ends. When a request fails, it hides the code after it expired and says that the connection is lost.
-- [ ] **Step 4:** Add "첫 라운드 시작" with a `Sheet` that shows the people present, the rounds and the calculated end. After the start, show the round, the time left and the end. The QR code stays.
-- [ ] **Step 5:** Commit `feat(web): add the venue screen for the operator`.
+- [x] **Step 1:** Run `pnpm --filter @hanbakwi/web add uqr@0.1.3`.
+- [x] **Step 2:** Add the section "오늘의 모임" at the top of `/admin`, with a link to each venue screen and a text when there is none.
+- [x] **Step 3:** Add the venue page and `VenueScreen.tsx`: the QR code from `renderSVG(checkInText(...))`, the 6 digits, the seconds until the next code, and present and paid people of each gender. It asks for the state every 5 seconds and when the code ends. When a request fails, it hides the code after it expired and says that the connection is lost.
+- [x] **Step 4:** Add "첫 라운드 시작" with a `Sheet` that shows the people present, the rounds and the calculated end. After the start, show the round, the time left and the end. The QR code stays.
+- [x] **Step 5:** Commit `feat(web): add the venue screen for the operator`.
 
 ### Task 6: App
 
-- [ ] **Step 1:** Run `pnpm --filter @hanbakwi/mobile exec expo install expo-camera`. Add its plugin to `app.json` with the Korean text "모임 장소의 체크인 QR 코드를 찍을 때 카메라를 사용해요." and without the microphone permission.
-- [ ] **Step 2:** Add `usePoll(load, ms)`: it asks while the screen has focus and the app is active, keeps only the newest answer, and returns the data with `sentAt` from `performance.now()`. The countdown is `remainingMs - (performance.now() - sentAt)`, never below 0, and asks again at 0.
-- [ ] **Step 3:** Add `day/[scheduleId].tsx` with one state for each `phase`: opening time, code field and scan button, waiting with the own number ("여성 3번"), the round with table, partner and time left, the rest with the next table, and the end. A late arrival says so.
-- [ ] **Step 4:** Add `CodeScanner.tsx`. It asks for the permission when it opens, reads QR codes only, and uses `parseCheckInText`. For a refused permission or a broken camera, it says that the digits can be typed. It sends one request for each code that it reads.
-- [ ] **Step 5:** In the "매칭" tab, add "체크인하기" or "모임 화면 열기" to a confirmed meetup from 30 minutes before the start until its end.
-- [ ] **Step 6:** Commit `feat(mobile): add check-in and the round screen`.
+- [x] **Step 1:** Run `pnpm --filter @hanbakwi/mobile exec expo install expo-camera`. Add its plugin to `app.json` with the Korean text "모임 장소의 체크인 QR 코드를 찍을 때 카메라를 사용해요." and without the microphone permission.
+- [x] **Step 2:** Add `usePoll(load, ms)`: it asks while the screen has focus and the app is active, keeps only the newest answer, and returns the data with `sentAt` from `performance.now()`. The countdown is `remainingMs - (performance.now() - sentAt)`, never below 0, and asks again at 0.
+- [x] **Step 3:** Add `day/[scheduleId].tsx` with one state for each `phase`: opening time, code field and scan button, waiting with the own number ("여성 3번"), the round with table, partner and time left, the rest with the next table, and the end. A late arrival says so.
+- [x] **Step 4:** Add `CodeScanner.tsx`. It asks for the permission when it opens, reads QR codes only, and uses `parseCheckInText`. For a refused permission or a broken camera, it says that the digits can be typed. It sends one request for each code that it reads.
+- [x] **Step 5:** In the "매칭" tab, add "체크인하기" or "모임 화면 열기" to a confirmed meetup from 30 minutes before the start until its end.
+- [x] **Step 6:** Commit `feat(mobile): add check-in and the round screen`.
 
 ### Task 7: Copy and checks
 
-- [ ] **Step 1:** Change the README rows "No-show, late" and "Refund" (no cancellation after check-in), describe the venue page and `m19`, and say that an `evening` meetup without check-in gives a no-show to everybody who paid. Change the FAQ answer about late arrival in `content.ts`, and add the check-in sentence to the web matching page.
-- [ ] **Step 2:** Run `pnpm typecheck`, `pnpm test`, `pnpm build`, the app bundle for iOS and Android, and `trunk check --all --no-fix`. Expected: all exit with 0.
-- [ ] **Step 3:** With a new database, in the browser: sign up a man and a woman, apply to `m19`, check both in with typed digits, start the rounds as the operator, and compare the round, the tables and the time left on the three screens. Then check a wrong code and the refused cancellation.
-- [ ] **Step 4:** Commit `docs: describe check-in and the venue screen`.
+- [x] **Step 1:** Change the README rows "No-show, late" and "Refund" (no cancellation after check-in), describe the venue page and `m19`, and say that an `evening` meetup without check-in gives a no-show to everybody who paid. Change the FAQ answer about late arrival in `content.ts`, and add the check-in sentence to the web matching page.
+- [x] **Step 2:** Run `pnpm typecheck`, `pnpm test`, `pnpm build`, the app bundle for iOS and Android, and `trunk check --all --no-fix`. Expected: all exit with 0.
+- [x] **Step 3:** With a new database, in the browser: sign up a man and a woman, apply to `m19`, check both in with typed digits, start the rounds as the operator, and compare the round, the tables and the time left on the three screens. Then check a wrong code and the refused cancellation.
+- [x] **Step 4:** Commit `docs: describe check-in and the venue screen`.
 
 The camera needs a new development build and a physical phone. Issue #6 owns that check.

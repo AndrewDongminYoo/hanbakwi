@@ -75,6 +75,7 @@ CREATE TABLE connections (
   FOREIGN KEY (schedule_id, man_id, man) REFERENCES check_ins (schedule_id, user_id, gender),
   FOREIGN KEY (schedule_id, woman_id, woman) REFERENCES check_ins (schedule_id, user_id, gender)
 );
+CREATE INDEX connections_round ON connections (schedule_id, round);
 CREATE UNIQUE INDEX connection_of_pair ON connections (schedule_id, man_id, woman_id) WHERE wrong_at IS NULL;
 CREATE UNIQUE INDEX connection_of_man ON connections (schedule_id, round, man_id) WHERE wrong_at IS NULL;
 CREATE UNIQUE INDEX connection_of_woman ON connections (schedule_id, round, woman_id) WHERE wrong_at IS NULL;

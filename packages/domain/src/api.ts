@@ -1,6 +1,7 @@
 import type { BlockReason, Payment, Refund } from "./booking.ts";
 import type { PickPhase } from "./matching.ts";
 import type { Restriction } from "./penalties.ts";
+import type { Profile } from "./profile.ts";
 import type { MeetupCard } from "./search.ts";
 import type { Coupon, Gender, Meetup, PerGender, ScheduleState } from "./types.ts";
 
@@ -264,6 +265,7 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     meetup: (id: string) => call<MeetupDetail>("GET", `/meetups/${id}`),
     meetups: (query: string) => call<MeetupList>("GET", `/meetups${query ? `?${query}` : ""}`),
     orders: () => call<OrderView[]>("GET", "/orders"),
+    profile: () => call<Profile>("GET", "/profile"),
     quote: (input: { scheduleId: string; couponId: string | null; useCredit: boolean }) =>
       call<Payment>("POST", "/quote", input),
     recommendations: () => call<Recommendations>("GET", "/recommendations"),
@@ -272,6 +274,7 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     registerInvite: (code: string) => call<Ok>("POST", "/invite", { code }),
     reviews: () => call<Review[]>("GET", "/reviews"),
     roster: (scheduleId: string) => call<Roster>("GET", `/schedules/${scheduleId}/roster`),
+    saveProfile: (input: Profile) => call<Profile>("POST", "/profile", input),
     sendOffers: (input: OfferInput) => call<OfferResult>("POST", "/admin/offers", input),
     setAdConsent: (on: boolean) => call<Ok>(on ? "PUT" : "DELETE", "/ad-consent"),
     submitPicks: (scheduleId: string, ids: string[]) =>

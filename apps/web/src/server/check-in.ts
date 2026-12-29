@@ -167,9 +167,6 @@ const loadCheckIn = (db: Db, scheduleId: string, userId: string) =>
     userId
   );
 
-export const hasCheckedIn = (db: Db, scheduleId: string, userId: string): boolean =>
-  loadCheckIn(db, scheduleId, userId) !== undefined;
-
 /** The round in which this person takes part now, or null. */
 export function currentRound(db: Db, day: Day, userId: string, now: number): number | null {
   if (day.startedAt === null || day.rounds === null) return null;

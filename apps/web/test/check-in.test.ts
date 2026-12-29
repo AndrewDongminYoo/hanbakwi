@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DAY, HOUR, type DayView, type MatchSession, type OrderView } from "@hanbakwi/domain";
+import {
+  DAY,
+  HOUR,
+  profileError,
+  type DayView,
+  type MatchSession,
+  type OrderView,
+} from "@hanbakwi/domain";
 import { listVenues } from "../src/server/venue.ts";
 import { listAtRisk } from "../src/server/offers.ts";
 import { handle } from "../src/server/router.ts";
@@ -12,6 +19,9 @@ const penalties = (a: App, userId: string) =>
     .prepare("SELECT kind, at FROM penalties WHERE user_id = ?")
     .all(userId)
     .map((p) => ({ ...p }));
+const sessionOf = async (a: App, token: string, id = "day") =>
+  (await a.call<MatchSession[]>("GET", "/matches", token)).data.find((s) => s.scheduleId === id);
+
 test("the current and the previous code work, older and wrong ones do not", async () => {
   const a = app();
   const m = meetup(a, START + 10 * MINUTE);
@@ -204,93 +214,95 @@ test("nobody can cancel after check-in", async () => {
   assert.deepEqual([refused.status, refused.data.code], [409, "checkedIn"]);
 });
 
-test("the picks open at the calculated end", async () => {
+test("the end of a started meetup is calculated from the start", async () => {
   const a = app();
   const m = meetup(a, START);
   const cookie = await a.operator(PASSWORD);
   const [man, woman] = [await m.member(1), await m.member(2, "female")];
   await m.enter(man.token);
   await m.enter(woman.token);
-  const session = async () =>
-    (await a.call<MatchSession[]>("GET", "/matches", man.token)).data.find(
-      (s) => s.scheduleId === "day"
-    );
-  assert.equal((await session())?.endsAt, START + 2 * HOUR);
+  assert.equal((await sessionOf(a, man.token))?.endsAt, START + 2 * HOUR);
   await start(a, cookie);
-  assert.equal((await session())?.endsAt, START + 10 * MINUTE);
+  assert.equal((await sessionOf(a, man.token))?.endsAt, START + 10 * MINUTE);
   a.clock.now = START + 10 * MINUTE;
-  assert.equal((await session())?.phase, "open");
   assert.equal((await m.day(man.token)).phase, "ended");
 });
 
-test("the picks of a started meetup use the numbers of the venue, without absent people", async () => {
+test("a meetup with rounds has no picks, also when both people picked before", async () => {
   const a = app();
   const m = meetup(a, START);
   const cookie = await a.operator(PASSWORD);
-  const [man, first, second] = [
-    await m.member(1),
-    await m.member(2, "female"),
-    await m.member(3, "female"),
-  ];
-  const absent = await m.member(4, "female");
+  const [man, woman] = [await m.member(1), await m.member(2, "female")];
   await m.enter(man.token);
-  // They arrive in another order than they paid.
-  await m.enter(second.token);
-  await m.enter(first.token);
+  await m.enter(woman.token);
   await start(a, cookie);
-  a.clock.now = START + 30 * MINUTE;
-  const session = (await a.call<MatchSession[]>("GET", "/matches", man.token)).data.find(
-    (s) => s.scheduleId === "day"
-  );
+  const pick = a.db.prepare("INSERT INTO picks VALUES ('day', ?, ?)");
+  pick.run(man.id, woman.id);
+  pick.run(woman.id, man.id);
+  a.db.prepare("INSERT INTO pick_submissions VALUES ('day', ?)").run(man.id);
+  a.clock.now = START + HOUR;
+  const session = await sessionOf(a, man.token);
   assert.deepEqual(
-    session?.people.map((p) => [p.seat, p.id]),
-    [
-      [1, second.id],
-      [2, first.id],
-    ]
+    [session?.people, session?.submitted, session?.result, session?.phase],
+    [[], false, "later", "open"]
   );
-  // A person who did not come sees nobody and cannot pick.
-  const missed = (await a.call<MatchSession[]>("GET", "/matches", absent.token)).data.find(
-    (s) => s.scheduleId === "day"
+  const told = (await a.me(man.token)).notifications.length;
+  for (const ids of [[], [man.id]]) {
+    const refused = await a.call<{ code: string }>("POST", "/matches/day/picks", woman.token, {
+      ids,
+    });
+    assert.deepEqual([refused.status, refused.data.code], [409, "noPicks"]);
+  }
+  assert.equal((await a.me(man.token)).notifications.length, told);
+  assert.equal(
+    a.db.prepare("SELECT count(*) AS n FROM pick_submissions WHERE schedule_id = 'day'").get()?.n,
+    1
   );
-  assert.deepEqual(missed?.people, []);
-  const pick = await a.call("POST", "/matches/day/picks", absent.token, { ids: [man.id] });
-  assert.equal(pick.status, 400);
 });
 
-test("without a start, the picks keep the numbers and list the others after them", async () => {
+test("a meetup with rounds that nobody started has no result", async () => {
   const a = app();
-  const m = meetup(a, START);
-  const [man, first, second, third] = [
-    await m.member(1),
-    await m.member(2, "female"),
-    await m.member(3, "female"),
-    await m.member(4, "female"),
-  ];
-  await m.enter(third.token);
-  await m.enter(second.token);
-  a.clock.now = START + 2 * HOUR;
-  const session = (await a.call<MatchSession[]>("GET", "/matches", man.token)).data.find(
-    (s) => s.scheduleId === "day"
-  );
-  assert.deepEqual(
-    session?.people.map((p) => [p.seat, p.id]),
-    [
-      [1, third.id],
-      [2, second.id],
-      [3, first.id],
-    ]
-  );
+  const { token } = await meetup(a, START).member(1);
+  a.clock.now = START + 2 * HOUR - 1;
+  assert.equal((await sessionOf(a, token))?.result, "later");
+  a.clock.now += 1;
+  assert.equal((await sessionOf(a, token))?.result, "none");
+});
+
+test("an evening keeps its picks, also without a check-in", async () => {
+  const a = app();
+  const evening = meetup(a, START, "m07", "evening");
+  const [man, woman] = [await evening.member(1), await evening.member(2, "female")];
+  const pick = (token: string, id: string) =>
+    a.call<MatchSession & { code: string }>("POST", "/matches/evening/picks", token, { ids: [id] });
+  a.clock.now = START + 150 * MINUTE - 1;
+  assert.equal((await pick(man.token, woman.id)).data.code, "pickClosed");
+  a.clock.now += 1;
+  assert.equal((await sessionOf(a, man.token, "evening"))?.result, "picks");
+  assert.equal((await pick(man.token, woman.id)).status, 200);
+  const mutual = await pick(woman.token, man.id);
+  assert.equal(mutual.data.people[0]?.contact?.name, "테스트1");
+  a.clock.now += DAY;
+  assert.equal((await sessionOf(a, man.token, "evening"))?.phase, "closed");
+});
+
+test("the ended meetup of a new member is an evening, without a penalty", async () => {
+  const a = app();
+  const token = await a.join(1);
+  const { id } = await a.me(token);
+  const session = await sessionOf(a, token, `demo-${id}`);
+  assert.deepEqual([session?.result, session?.phase], ["picks", "open"]);
+  assert.equal(session?.endsAt, START - HOUR);
+  a.clock.now += DAY;
+  await a.call("GET", "/home", null);
+  assert.deepEqual(penalties(a, id), []);
 });
 
 test("the server says when the screen of the day can be opened", async () => {
   const a = app();
   const m = meetup(a, START + DAY);
   const { token } = await m.member(1);
-  const open = async () =>
-    (await a.call<MatchSession[]>("GET", "/matches", token)).data.find(
-      (s) => s.scheduleId === "day"
-    )?.dayOpen;
+  const open = async () => (await sessionOf(a, token))?.dayOpen;
   a.clock.now = START - 1;
   assert.equal(await open(), false);
   a.clock.now = START;
@@ -437,6 +449,13 @@ test("the ready sample meetup can be tried at once, with 3 rounds for two tester
     await a.call<DayView>("POST", `/days/${id}/check-in`, woman, { code: running.code })
   ).data;
   assert.deepEqual([late.number, late.firstRound], [3, 1]);
+  const alone = await a.call<DayView>("POST", `/days/${id}/connections`, woman, {
+    last: null,
+    round: 1,
+    target: { number: 3 },
+  });
+  const profile = alone.data.connection?.profile;
+  assert.ok(profile?.introduction && profile.idealType);
   a.clock.now = START + 90 * MINUTE;
   assert.deepEqual(listVenues(a.db, a.clock.now), []);
 });
@@ -474,6 +493,22 @@ test("the venue screen does not show a code longer than the check-in is open", a
   const cookie = await a.operator(PASSWORD);
   a.clock.now = START + 2 * HOUR + 3000;
   assert.equal((await venue(a, cookie)).data.codeEndsInMs, 7000);
+});
+
+test("the sample people of the ready meetup have a valid profile", () => {
+  const { db } = app();
+  const people = db
+    .prepare(
+      `SELECT u.name, p.introduction, p.ideal_type AS idealType FROM orders o JOIN users u ON u.id = o.user_id
+      LEFT JOIN profiles p ON p.user_id = u.id WHERE o.schedule_id = 'ready'`
+    )
+    .all();
+  assert.equal(people.length, 4);
+  for (const p of people) {
+    const profile = { idealType: String(p.idealType), introduction: String(p.introduction) };
+    assert.ok(p.introduction && p.idealType);
+    assert.equal(profileError(profile, String(p.name)), null);
+  }
 });
 
 test("no answer contains the secret or a name of the venue's guests", async () => {

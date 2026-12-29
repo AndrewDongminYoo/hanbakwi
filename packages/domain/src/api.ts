@@ -133,6 +133,11 @@ export interface MatchSession {
   phase: PickPhase;
   /** The screen for the check-in and the rounds is useful, from 24 hours before the start. */
   dayOpen: boolean;
+  /**
+   * Only a program without rounds has picks. The others get their result later,
+   * or none when nobody started the rounds.
+   */
+  result: "later" | "none" | "picks";
   submitted: boolean;
   people: MatchPerson[];
 }

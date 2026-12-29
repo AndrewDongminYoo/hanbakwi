@@ -6,7 +6,7 @@ import { seed } from "./seed.ts";
 export type Db = DatabaseSync;
 
 /** The schema has no migrations. Raise this number with every change to it. */
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const SCHEMA = `
 CREATE TABLE users (
@@ -16,6 +16,7 @@ CREATE TABLE users (
   invite_rewarded INTEGER NOT NULL DEFAULT 0, npc INTEGER NOT NULL DEFAULT 0,
   ad_consent_at INTEGER
 );
+CREATE TABLE profiles (user_id TEXT PRIMARY KEY REFERENCES users(id), introduction TEXT NOT NULL, ideal_type TEXT NOT NULL);
 CREATE TABLE login_codes (phone TEXT PRIMARY KEY, code TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires_at INTEGER NOT NULL);
 CREATE TABLE meetups (

@@ -24,6 +24,7 @@ import {
 } from "./auth.ts";
 import type { Db } from "./db.ts";
 import { sendOffers } from "./offers.ts";
+import { loadProfile, profileCard, saveProfile } from "./profiles.ts";
 import { createSendPush, type SendPush } from "./push.ts";
 import * as service from "./service.ts";
 
@@ -43,8 +44,8 @@ interface Context {
 type Handler = (c: Context) => unknown;
 
 const bad = () => new ApiError(400, "badRequest", "요청 내용을 확인해 주세요.");
-function text(value: unknown): string {
-  if (typeof value !== "string" || value.length > 200) throw bad();
+function text(value: unknown, max = 200): string {
+  if (typeof value !== "string" || value.length > max) throw bad();
   return value;
 }
 function amount(value: unknown): number {
@@ -53,7 +54,7 @@ function amount(value: unknown): number {
 }
 function texts(value: unknown, max = 20): string[] {
   if (!Array.isArray(value) || value.length > max) throw bad();
-  return value.map(text);
+  return value.map((v) => text(v));
 }
 function genderOf(value: unknown): Gender {
   if (value !== "male" && value !== "female") throw bad();
@@ -89,6 +90,8 @@ function requireOperator(c: Context): void {
   if (!isAdmin(c.db, c.adminToken, c.now))
     throw new ApiError(401, "adminSignInRequired", "운영자 로그인이 필요해요.");
 }
+/** Only stops a huge body. `profileError` checks the real limits, which do not count UTF-16 units. */
+const PROFILE_MAX = 2000;
 const id = (c: Context) => c.params[0] ?? "";
 const done = { ok: true };
 
@@ -115,6 +118,8 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ],
   ["GET", /^\/meetups\/([\w-]+)$/, (c) => service.meetupDetail(c.db, c.user, id(c), c.now)],
   ["GET", /^\/orders$/, (c) => service.listOrders(c.db, member(c), c.now)],
+  ["GET", /^\/profile$/, (c) => loadProfile(c.db, member(c).id)],
+  ["GET", /^\/profiles\/([\w-]+)$/, (c) => profileCard(c.db, member(c), id(c))],
   ["GET", /^\/recommendations$/, (c) => service.recommendations(c.db, c.user, c.now)],
   ["GET", /^\/reviews$/, (c) => service.listReviews(c.db)],
   [
@@ -202,6 +207,15 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     "POST",
     /^\/orders\/([\w-]+)\/change$/,
     (c) => service.changeOrder(c.db, member(c), id(c), { credit: amount(c.body.credit) }, c.now),
+  ],
+  [
+    "POST",
+    /^\/profile$/,
+    (c) =>
+      saveProfile(c.db, member(c), {
+        idealType: text(c.body.idealType, PROFILE_MAX),
+        introduction: text(c.body.introduction, PROFILE_MAX),
+      }),
   ],
   ["POST", /^\/quote$/, (c) => service.quote(c.db, member(c), quoteInput(c.body), c.now)],
   ["PUT", /^\/ad-consent$/, (c) => (service.setAdConsent(c.db, member(c), true, c.now), done)],

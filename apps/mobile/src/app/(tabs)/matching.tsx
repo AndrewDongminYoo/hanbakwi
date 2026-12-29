@@ -1,4 +1,11 @@
-import { formatDateTime, MAX_PICKS, PICK_WINDOW, type MatchSession } from "@hanbakwi/domain";
+import {
+  checkInOpen,
+  formatDateTime,
+  MAX_PICKS,
+  PICK_WINDOW,
+  type MatchSession,
+} from "@hanbakwi/domain";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { SignInGate } from "@/components/SignInGate";
@@ -34,11 +41,29 @@ export default function Matching() {
 function Sessions() {
   const [tab, setTab] = useState<Tab>("past");
   const { data, error, onRefresh, refreshing, reload, setData } = useLoad(api.matches);
+  const router = useRouter();
   const now = Date.now();
+  const today = data?.filter((s) => checkInOpen(s.startsAt, s.endsAt, now)) ?? [];
   const sessions = data?.filter((s) => tabOf(s, now) === tab) ?? [];
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} top>
       <T tone="h1">매칭</T>
+      {today.map((s) => (
+        <Box key={s.scheduleId}>
+          <T tone="accent">오늘의 모임</T>
+          <T tone="h2">{s.title}</T>
+          <T tone="muted">{formatDateTime(s.startsAt)}</T>
+          <Button
+            label="모임 화면 열기"
+            onPress={() =>
+              router.push({
+                params: { scheduleId: s.scheduleId },
+                pathname: "/day/[scheduleId]",
+              })
+            }
+          />
+        </Box>
+      ))}
       <View style={styles.wrap}>
         {TABS.map(([id, label]) => (
           <Chip key={id} label={label} on={tab === id} onPress={() => setTab(id)} />

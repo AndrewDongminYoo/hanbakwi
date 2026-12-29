@@ -164,15 +164,17 @@ export function connect(
     );
     if (met) throw refuse("alreadyMet", "이미 이야기한 분이에요.");
     // Without this, a wrong mark by one person would cancel the decision of the other one.
-    const endedByTarget = one(
+    const ends = one<{ man: number | null; woman: number | null }>(
       db,
-      "SELECT 1 FROM connections WHERE schedule_id = ? AND man_id = ? AND woman_id = ? AND ended_by = ?",
+      `SELECT max(man_ended) AS man, max(woman_ended) AS woman FROM connections
+      WHERE schedule_id = ? AND man_id = ? AND woman_id = ?`,
       scheduleId,
       manId,
-      womanId,
-      targetId
+      womanId
     );
-    if (endedByTarget)
+    if (ends?.man && ends.woman)
+      throw refuse("bothEnded", "두 분이 모두 마친 대화라서, 이 모임에서는 다시 연결할 수 없어요.");
+    if (targetId === manId ? ends?.man : ends?.woman)
       throw refuse(
         "partnerFirst",
         "상대가 마친 대화예요. 상대가 내 QR 코드를 찍거나 번호를 입력하면 다시 연결돼요."
@@ -227,16 +229,16 @@ function change(
         throw new ApiError(409, "connectionOver", "이미 끝난 연결이에요.");
       if (action === "wrong")
         run(db, "UPDATE connections SET wrong_at = ? WHERE id = ?", now, c.id);
-      else
-        run(
-          db,
-          "UPDATE connections SET ended_at = ?, ended_by = ? WHERE id = ?",
-          now,
-          user.id,
-          c.id
-        );
+      else run(db, "UPDATE connections SET ended_at = ? WHERE id = ?", now, c.id);
       raiseRevision(db, scheduleId);
     }
+    // Both can end it at the same time, and the decision of each person counts.
+    if (action === "end")
+      run(
+        db,
+        `UPDATE connections SET ${user.id === c.manId ? "man_ended" : "woman_ended"} = 1 WHERE id = ?`,
+        c.id
+      );
     return dayView(db, user, scheduleId, now);
   });
 }

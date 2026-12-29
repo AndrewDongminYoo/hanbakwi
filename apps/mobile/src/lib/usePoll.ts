@@ -2,6 +2,7 @@ import {
   answered,
   ApiError,
   closingConnection,
+  denied,
   elapsed,
   EMPTY_DAY,
   failed,
@@ -62,7 +63,7 @@ export function usePoll<T extends DayFacts>(
     } catch (e) {
       // Signed out, or the order is gone: the old answer must not stay on the screen.
       if (e instanceof ApiError && (e.status === 401 || e.status === 404))
-        setState((s) => ({ ...s, answer: null }));
+        setState((s) => denied(s, sentAt));
       // Without an answer about the state, every reason hides the profile.
       else setState((s) => failed(s, sentAt));
       setError(errorMessage(e));

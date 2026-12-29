@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   answered,
   closingConnection,
+  denied,
   EMPTY_DAY,
   failed,
   paused,
@@ -100,6 +101,14 @@ test("a closing connection is hidden before the server answers", () => {
     left(answered(polled, answer(6000, { connection: { id: "c2" }, revision: 2 })), 6000) > 0
   );
   assert.equal(answered(polled, answer(6000, { connection: null, revision: 2 })).closing, null);
+});
+
+test("after the access is gone, an answer to an older request shows nothing", () => {
+  const gone = denied(play(answer(0)), at(5000));
+  assert.equal(gone.answer, null);
+  const late = answered(gone, answer(4000, { revision: 9 }, 6000));
+  assert.equal(late.answer, null);
+  assert.ok(left(answered(late, answer(7000)), 7000) > 0);
 });
 
 test("after a pause only an answer to a new request shows the profile", () => {

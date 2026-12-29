@@ -244,6 +244,19 @@ test("a wrong mark after an early end does not reopen the profile of that person
   assert.ok((await r.m.day(r.man(1).token)).connection);
 });
 
+test("the decision of each person counts when both end the conversation", async () => {
+  const r = await running();
+  const id = idOf((await r.connect(r.man(1), { number: 1 })).data);
+  await r.act(r.man(1), id, "end");
+  const second = await r.act(r.woman(1), id, "end");
+  assert.deepEqual([second.status, second.data.ended?.id], [200, id]);
+  await r.act(r.man(1), id, "wrong");
+  r.a.clock.now += ROUND;
+  // Both ended it, so neither can reopen the profile of the other.
+  for (const person of [r.man(1), r.woman(1)])
+    assert.deepEqual(code(await r.connect(person, { number: 1 })), [409, "bothEnded"]);
+});
+
 test("the same action twice is accepted, another action after the end is not", async () => {
   const r = await running();
   const [ended, wrong, over] = [

@@ -70,7 +70,8 @@ CREATE TABLE connections (
   man_id TEXT NOT NULL, man TEXT NOT NULL DEFAULT 'male' CHECK (man = 'male'),
   woman_id TEXT NOT NULL, woman TEXT NOT NULL DEFAULT 'female' CHECK (woman = 'female'),
   made_by TEXT NOT NULL REFERENCES users(id), method TEXT NOT NULL CHECK (method IN ('number','scan')),
-  at INTEGER NOT NULL, ended_at INTEGER, ended_by TEXT REFERENCES users(id), wrong_at INTEGER,
+  at INTEGER NOT NULL, ended_at INTEGER, wrong_at INTEGER,
+  man_ended INTEGER NOT NULL DEFAULT 0, woman_ended INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY (schedule_id, man_id, man) REFERENCES check_ins (schedule_id, user_id, gender),
   FOREIGN KEY (schedule_id, woman_id, woman) REFERENCES check_ins (schedule_id, user_id, gender)
 );

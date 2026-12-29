@@ -248,7 +248,14 @@ function Round({ day, left }: { day: DayView; left: number }) {
           {formatLeft(left)}
         </T>
       </View>
-      {round.partner === null ? (
+      {day.connection ? (
+        <T>
+          <T tone="strong">
+            {other} {day.connection.number}번
+          </T>
+          과 이야기하고 있어요.
+        </T>
+      ) : !day.connect ? null : round.partner === null ? (
         <T>
           이번 라운드는 상대가 없어서 쉬어요. <T tone="strong">{round.table}번 테이블</T>에서 기다려
           주세요.

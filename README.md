@@ -85,6 +85,7 @@ pnpm build
 | Advertising     | Only with consent, and never from 21:00 to 08:00.                                                                           |
 | Attendee list   | Birth-year band and job group only, for members, refreshed daily at 20:00.                                                  |
 | Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back. |
+| Profile         | App only. Introduction up to 300 characters, ideal type up to 100. Nobody else can read it yet.                             |
 | Matching        | App only. Contacts are shown only when two people picked each other.                                                        |
 
 These values were chosen for the demo: at most 3 picks, a 24-hour pick window, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.

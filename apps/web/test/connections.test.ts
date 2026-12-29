@@ -257,6 +257,28 @@ test("the decision of each person counts when both end the conversation", async 
     assert.deepEqual(code(await r.connect(person, { number: 1 })), [409, "bothEnded"]);
 });
 
+test("a first end that arrives after the round changes nothing", async () => {
+  const r = await running();
+  const id = idOf((await r.connect(r.man(1), { number: 1 })).data);
+  await r.act(r.man(1), id, "end");
+  await r.act(r.man(1), id, "wrong");
+  r.a.clock.now += ROUND;
+  assert.deepEqual(code(await r.act(r.woman(1), id, "end")), [409, "connectionOver"]);
+  assert.equal((await r.act(r.man(1), id, "end")).status, 200);
+  // The man ended it, so he can still connect them again.
+  assert.equal((await r.connect(r.man(1), { number: 1 })).status, 200);
+});
+
+test("an end counts in the same round, also after a wrong mark", async () => {
+  const r = await running();
+  const id = idOf((await r.connect(r.man(1), { number: 1 })).data);
+  await r.act(r.man(1), id, "end");
+  await r.act(r.man(1), id, "wrong");
+  assert.equal((await r.act(r.woman(1), id, "end")).status, 200);
+  r.a.clock.now += ROUND;
+  assert.deepEqual(code(await r.connect(r.man(1), { number: 1 })), [409, "bothEnded"]);
+});
+
 test("the same action twice is accepted, another action after the end is not", async () => {
   const r = await running();
   const [ended, wrong, over] = [
@@ -366,6 +388,16 @@ test("the database refuses what the rules forbid", async () => {
   assert.throws(() => insert(null, m2, w2), /NOT NULL/);
   assert.throws(() => insert(2, null, w2), /NOT NULL/);
   assert.throws(() => insert(2, m2, null), /NOT NULL/);
+  assert.throws(
+    () =>
+      r.a.db
+        .prepare(
+          `INSERT INTO connections (schedule_id, round, man_id, woman_id, made_by, method, at)
+          VALUES ('day', 2, ?, ?, ?, 'scan', 0)`
+        )
+        .run(m2, w2, m2),
+    /NOT NULL/
+  );
   r.a.db.exec("UPDATE connections SET wrong_at = 1");
   insert(1, m1, w1);
 });

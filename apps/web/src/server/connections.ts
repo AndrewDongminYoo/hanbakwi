@@ -24,15 +24,17 @@ interface Connection {
   endedAt: number | null;
   id: string;
   madeBy: string;
+  manEnded: number;
   manId: string;
   method: "number" | "scan";
   round: number;
+  womanEnded: number;
   womanId: string;
   wrongAt: number | null;
 }
 
 const CONNECTION_SQL = `SELECT id, round, man_id AS manId, woman_id AS womanId, made_by AS madeBy, method,
-  ended_at AS endedAt, wrong_at AS wrongAt FROM connections`;
+  ended_at AS endedAt, man_ended AS manEnded, woman_ended AS womanEnded, wrong_at AS wrongAt FROM connections`;
 
 /** Newest first. The row ID decides, because two connections can have the same time. */
 const connectionsOf = (db: Db, scheduleId: string, userId: string, round: number) =>
@@ -217,28 +219,28 @@ function change(
       user.id
     );
     if (!c) throw new ApiError(404, "notFound", "연결을 찾을 수 없어요.");
-    if ((action === "end" ? c.endedAt : c.wrongAt) === null) {
-      const { startedAt } = loadDay(db, scheduleId);
-      // A wrong mark can correct an early end, because the other person cannot connect without it.
-      const endedAt = action === "wrong" ? null : c.endedAt;
-      if (
-        c.wrongAt !== null ||
-        startedAt === null ||
-        now >= connectionEnd({ endedAt, round: c.round }, startedAt)
-      )
-        throw new ApiError(409, "connectionOver", "이미 끝난 연결이에요.");
-      if (action === "wrong")
-        run(db, "UPDATE connections SET wrong_at = ? WHERE id = ?", now, c.id);
-      else run(db, "UPDATE connections SET ended_at = ? WHERE id = ?", now, c.id);
-      raiseRevision(db, scheduleId);
-    }
-    // Both can end it at the same time, and the decision of each person counts.
-    if (action === "end")
+    const isMan = user.id === c.manId;
+    const repeated = action === "end" ? (isMan ? c.manEnded : c.womanEnded) : c.wrongAt !== null;
+    if (repeated) return dayView(db, user, scheduleId, now);
+    const { startedAt } = loadDay(db, scheduleId);
+    const roundOver =
+      startedAt === null || now >= connectionEnd({ endedAt: null, round: c.round }, startedAt);
+    // Somebody marked it as wrong before anybody ended it, so there is no conversation to end.
+    if (roundOver || (c.wrongAt !== null && c.endedAt === null))
+      throw new ApiError(409, "connectionOver", "이미 끝난 연결이에요.");
+    if (action === "wrong") {
+      // This can correct an early end, because the other person cannot connect without it.
+      run(db, "UPDATE connections SET wrong_at = ? WHERE id = ?", now, c.id);
+    } else {
+      // Both can end it at the same time, and the decision of each person counts.
       run(
         db,
-        `UPDATE connections SET ${user.id === c.manId ? "man_ended" : "woman_ended"} = 1 WHERE id = ?`,
+        `UPDATE connections SET ended_at = coalesce(ended_at, ?), ${isMan ? "man_ended" : "woman_ended"} = 1 WHERE id = ?`,
+        now,
         c.id
       );
+    }
+    raiseRevision(db, scheduleId);
     return dayView(db, user, scheduleId, now);
   });
 }

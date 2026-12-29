@@ -66,7 +66,7 @@ CREATE TABLE check_ins (
   PRIMARY KEY (schedule_id, user_id), UNIQUE (schedule_id, gender, number), UNIQUE (schedule_id, user_id, gender)
 );
 CREATE TABLE connections (
-  id TEXT PRIMARY KEY, schedule_id TEXT NOT NULL REFERENCES schedules(id), round INTEGER NOT NULL,
+  id TEXT NOT NULL PRIMARY KEY, schedule_id TEXT NOT NULL REFERENCES schedules(id), round INTEGER NOT NULL,
   man_id TEXT NOT NULL, man TEXT NOT NULL DEFAULT 'male' CHECK (man = 'male'),
   woman_id TEXT NOT NULL, woman TEXT NOT NULL DEFAULT 'female' CHECK (woman = 'female'),
   made_by TEXT NOT NULL REFERENCES users(id), method TEXT NOT NULL CHECK (method IN ('number','scan')),

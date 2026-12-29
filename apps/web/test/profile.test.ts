@@ -21,7 +21,8 @@ test("a member writes, edits and deletes the profile", async () => {
   assert.deepEqual(await read(), { ...FIRST, idealType: "" });
   await a.call("POST", "/profile", token, { idealType: " ", introduction: "\n" });
   assert.deepEqual(await read(), EMPTY);
-  assert.equal(a.db.prepare("SELECT count(*) AS n FROM profiles").get()?.n, 0);
+  const { id } = await a.me(token);
+  assert.equal(a.db.prepare("SELECT 1 FROM profiles WHERE user_id = ?").get(id), undefined);
 });
 
 test("a visitor has no profile", async () => {

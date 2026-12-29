@@ -178,7 +178,10 @@ function Round({ day, left }: { day: DayView; left: number }) {
         </T>
       </View>
       {round.partner === null ? (
-        <T>이번 라운드는 상대가 없어서 쉬어요.</T>
+        <T>
+          이번 라운드는 상대가 없어서 쉬어요. <T tone="strong">{round.table}번 테이블</T>에서 기다려
+          주세요.
+        </T>
       ) : (
         <T>
           <T tone="strong">{round.table}번 테이블</T>에서{" "}

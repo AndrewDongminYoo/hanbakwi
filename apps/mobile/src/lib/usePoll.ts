@@ -12,6 +12,7 @@ export interface Answer<T> {
    * from here cannot be too long, also when the answer was slow.
    */
   sentAt: number;
+  receivedAt: number;
 }
 
 /**
@@ -30,7 +31,7 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
     const sentAt = performance.now();
     const data = await request();
     if (id === latest.current) {
-      setAnswer({ data, sentAt });
+      setAnswer({ data, receivedAt: performance.now(), sentAt });
       setError(null);
       setStale(false);
     }
@@ -93,5 +94,5 @@ export function useLeft(answer: Answer<unknown> | null, ms: number | null): numb
     return () => clearInterval(clock);
   }, [ms]);
   if (!answer || ms === null) return 0;
-  return Math.max(0, ms - Math.max(0, now - answer.sentAt));
+  return Math.max(0, ms - (Math.max(now, answer.receivedAt) - answer.sentAt));
 }

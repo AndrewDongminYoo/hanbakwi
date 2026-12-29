@@ -61,9 +61,11 @@ export default async function Page({ searchParams }: PageProps<"/matching">) {
             <p>
               {s.submitted
                 ? "선택을 보냈어요. 앱에서 결과를 확인해 주세요."
-                : s.phase === "open"
+                : s.phase === "open" && s.people.length > 0
                   ? `${formatDateTime(s.endsAt + 86_400_000)}까지 앱에서 고를 수 있어요.`
-                  : "선택 기간이 끝났어요."}
+                  : s.phase === "open"
+                    ? "체크인한 분만 상대를 고를 수 있어요."
+                    : "선택 기간이 끝났어요."}
             </p>
           )}
         </article>

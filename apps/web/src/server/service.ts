@@ -60,7 +60,7 @@ import {
   type WaitlistItem,
 } from "@hanbakwi/domain";
 import { hash, type User } from "./auth.ts";
-import { loadDay, settleArrivals } from "./check-in.ts";
+import { hasCheckedIn, loadDay, settleArrivals } from "./check-in.ts";
 import { transaction, type Db } from "./db.ts";
 
 type Param = number | string | null;
@@ -876,6 +876,7 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
   const day = loadDay(db, scheduleId);
   const endsAt = meetupEnd(day);
   const started = day.startedAt !== null;
+  const absent = started && !hasCheckedIn(db, scheduleId, user.id);
   const phase = pickPhase(endsAt, now);
   const submitted =
     one(
@@ -886,7 +887,7 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
     ) !== undefined;
   // Everyone is hidden until the meetup ends.
   const people =
-    phase === "upcoming"
+    phase === "upcoming" || absent
       ? []
       : all<{
           birthYear: number;

@@ -96,6 +96,20 @@ function requireOrder(db: Db, user: User, scheduleId: string): void {
   if (!order) throw new ApiError(404, "notFound", "신청한 모임을 찾을 수 없어요.");
 }
 
+/** The block lasts for the full window after the last wrong code. A refused attempt is not stored. */
+function isBlocked(db: Db, scheduleId: string, userId: string, now: number): boolean {
+  const failures = all<{ at: number }>(
+    db,
+    "SELECT at FROM check_in_failures WHERE schedule_id = ? AND user_id = ? ORDER BY at DESC LIMIT ?",
+    scheduleId,
+    userId,
+    MAX_FAILURES
+  );
+  const [last, first] = [failures[0], failures[MAX_FAILURES - 1]];
+  if (!last || !first) return false;
+  return now < last.at + FAILURE_WINDOW && last.at < first.at + FAILURE_WINDOW;
+}
+
 export function checkIn(
   db: Db,
   user: User,
@@ -115,18 +129,11 @@ export function checkIn(
         "지금은 체크인할 수 없어요. 모임 시작 30분 전부터 끝날 때까지 할 수 있어요."
       );
     if (!loadCheckIn(db, scheduleId, user.id)) {
-      const failures = one<{ n: number }>(
-        db,
-        "SELECT count(*) AS n FROM check_in_failures WHERE schedule_id = ? AND user_id = ? AND at > ?",
-        scheduleId,
-        user.id,
-        now - FAILURE_WINDOW
-      );
-      if ((failures?.n ?? 0) >= MAX_FAILURES)
+      if (isBlocked(db, scheduleId, user.id, now))
         throw new ApiError(
           429,
           "tooManyAttempts",
-          "코드를 여러 번 잘못 입력했어요. 길면 5분 뒤에 다시 시도할 수 있어요."
+          "코드를 여러 번 잘못 입력했어요. 5분 뒤에 다시 시도해 주세요."
         );
       if (!codeMatches(day.secret, code, now)) {
         run(db, "INSERT INTO check_in_failures VALUES (?, ?, ?)", scheduleId, user.id, now);
@@ -151,6 +158,9 @@ const loadCheckIn = (db: Db, scheduleId: string, userId: string) =>
     scheduleId,
     userId
   );
+
+export const hasCheckedIn = (db: Db, scheduleId: string, userId: string): boolean =>
+  loadCheckIn(db, scheduleId, userId) !== undefined;
 
 export function dayView(db: Db, user: User, scheduleId: string, now: number): DayView {
   requireOrder(db, user, scheduleId);

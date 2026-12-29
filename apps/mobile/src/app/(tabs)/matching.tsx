@@ -99,7 +99,7 @@ function Picks({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const matched = s.people.filter((p) => p.contact);
-  const canPick = s.phase === "open" && !s.submitted;
+  const canPick = s.phase === "open" && !s.submitted && s.people.length > 0;
 
   async function submit() {
     setBusy(true);
@@ -138,7 +138,11 @@ function Picks({
           고른 경우에만 이름과 연락처가 공개돼요.
         </T>
       )}
-      {!canPick && !s.submitted && <T tone="muted">선택 기간이 끝났어요.</T>}
+      {!canPick && !s.submitted && (
+        <T tone="muted">
+          {s.phase === "open" ? "체크인한 분만 상대를 고를 수 있어요." : "선택 기간이 끝났어요."}
+        </T>
+      )}
       {s.people.map((p) => {
         const on = canPick ? chosen.includes(p.id) : p.picked;
         return (

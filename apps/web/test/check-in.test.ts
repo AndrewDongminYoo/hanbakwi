@@ -155,6 +155,19 @@ test("5 wrong codes block that member for 5 minutes", async () => {
   assert.equal((await m.enter(blocked.token)).status, 200);
 });
 
+test("the block starts at the fifth wrong code, also when the first one is old", async () => {
+  const a = app();
+  const m = meetup(a, START);
+  const { token } = await m.member(1);
+  await m.enter(token, "wrong");
+  a.clock.now += 5 * MINUTE - 1;
+  for (let i = 0; i < 4; i += 1) await m.enter(token, "wrong");
+  a.clock.now += 5 * MINUTE - 1;
+  assert.equal((await m.enter(token)).data.code, "tooManyAttempts");
+  a.clock.now += 1;
+  assert.equal((await m.enter(token)).status, 200);
+});
+
 test("the time after the body counts, not the time before it", async () => {
   const a = app();
   const m = meetup(a, START - 2 * HOUR + 1);
@@ -270,7 +283,7 @@ test("the picks of a started meetup use the numbers of the venue, without absent
     await m.member(2, "female"),
     await m.member(3, "female"),
   ];
-  await m.member(4, "female");
+  const absent = await m.member(4, "female");
   await m.enter(man.token);
   // They arrive in another order than they paid.
   await m.enter(second.token);
@@ -287,6 +300,13 @@ test("the picks of a started meetup use the numbers of the venue, without absent
       [2, first.id],
     ]
   );
+  // A person who did not come sees nobody and cannot pick.
+  const missed = (await a.call<MatchSession[]>("GET", "/matches", absent.token)).data.find(
+    (s) => s.scheduleId === "day"
+  );
+  assert.deepEqual(missed?.people, []);
+  const pick = await a.call("POST", "/matches/day/picks", absent.token, { ids: [man.id] });
+  assert.equal(pick.status, 400);
 });
 
 test("the server says when the screen of the day can be opened", async () => {

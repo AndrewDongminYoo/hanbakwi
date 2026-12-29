@@ -163,6 +163,20 @@ export function connect(
       womanId
     );
     if (met) throw refuse("alreadyMet", "이미 이야기한 분이에요.");
+    // Without this, a wrong mark by one person would cancel the decision of the other one.
+    const endedByTarget = one(
+      db,
+      "SELECT 1 FROM connections WHERE schedule_id = ? AND man_id = ? AND woman_id = ? AND ended_by = ?",
+      scheduleId,
+      manId,
+      womanId,
+      targetId
+    );
+    if (endedByTarget)
+      throw refuse(
+        "partnerFirst",
+        "상대가 마친 대화예요. 상대가 내 QR 코드를 찍거나 번호를 입력하면 다시 연결돼요."
+      );
     run(
       db,
       `INSERT INTO connections (id, schedule_id, round, man_id, woman_id, made_by, method, at)
@@ -211,8 +225,16 @@ function change(
         now >= connectionEnd({ endedAt, round: c.round }, startedAt)
       )
         throw new ApiError(409, "connectionOver", "이미 끝난 연결이에요.");
-      const column = action === "end" ? "ended_at" : "wrong_at";
-      run(db, `UPDATE connections SET ${column} = ? WHERE id = ?`, now, c.id);
+      if (action === "wrong")
+        run(db, "UPDATE connections SET wrong_at = ? WHERE id = ?", now, c.id);
+      else
+        run(
+          db,
+          "UPDATE connections SET ended_at = ?, ended_by = ? WHERE id = ?",
+          now,
+          user.id,
+          c.id
+        );
       raiseRevision(db, scheduleId);
     }
     return dayView(db, user, scheduleId, now);

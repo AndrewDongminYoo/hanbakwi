@@ -109,4 +109,6 @@ test("after a pause only an answer to a new request shows the profile", () => {
   assert.equal(left(back, 2000), 0);
   assert.equal(left(answered(back, answer(1000, {}, 2100)), 2100), 0);
   assert.ok(left(answered(back, answer(2050)), 2100) > 0);
+  // The app asks directly when it comes back, so both times can be the same.
+  assert.ok(left(answered(back, answer(2000)), 2100) > 0);
 });

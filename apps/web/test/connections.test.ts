@@ -234,9 +234,14 @@ test("a wrong mark after an early end does not reopen the profile of that person
   for (const target of [{ number: 1 }, { card: card ?? "" }])
     assert.deepEqual(code(await r.connect(r.man(1), target)), [409, "connectionOver"]);
   assert.deepEqual(code(await r.connect(r.woman(1), { number: 1 })), [409, "connectionOver"]);
-  // It was a mistake, and the plan brings them together later.
+  // The plan can bring them together later. Then only the person who ended it can open it again.
   r.a.clock.now += ROUND;
-  assert.equal((await r.connect(r.man(1), { number: 1 })).status, 200);
+  for (const target of [{ number: 1 }, { card: card ?? "" }])
+    assert.deepEqual(code(await r.connect(r.man(1), target)), [409, "partnerFirst"]);
+  assert.equal((await r.m.day(r.man(1).token)).connection, null);
+  const reopened = await r.connect(r.woman(1), { number: 1 });
+  assert.equal(reopened.status, 200);
+  assert.ok((await r.m.day(r.man(1).token)).connection);
 });
 
 test("the same action twice is accepted, another action after the end is not", async () => {

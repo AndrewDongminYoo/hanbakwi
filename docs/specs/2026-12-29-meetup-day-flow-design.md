@@ -255,7 +255,8 @@ Both can connect again at once, also to each other, with a new scan or a new num
 
 Changed on 2026-12-30: until the round ends, either person can also mark a connection as wrong that somebody ended early.
 Without this, a person whose number was typed by mistake could not connect to anybody else in that round.
-The two people cannot connect to each other again in that round, so the mark never reopens the profile of a person who ended the conversation.
+The two people cannot connect to each other again in that round.
+In a later round of the same meetup, only the person who ended the conversation can connect them again, so nobody else can reopen the profile of that person.
 
 If nobody noticed before the connection ended, the form has the answer "만난 적 없는 분이에요".
 It closes the form of that person as "not chosen".

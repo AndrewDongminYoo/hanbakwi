@@ -21,6 +21,9 @@ import { errorMessage } from "./session";
 const POLL_MS = 5000;
 
 const moment = (): Moment => ({ steady: performance.now(), wall: Date.now() });
+/** The state is unknown for a short time after the start of the app. */
+const isActive = () =>
+  AppState.currentState !== "background" && AppState.currentState !== "inactive";
 /** The server answered and refused. Everything else says nothing about the state. */
 export const isRefusal = (error: unknown): boolean =>
   error instanceof ApiError && error.status >= 400 && error.status < 500;
@@ -35,13 +38,15 @@ export function usePoll<T extends DayFacts>(
 ) {
   const [state, setState] = useState<DayState<T>>(EMPTY_DAY);
   const [error, setError] = useState<string | null>(null);
-  const [active, setActive] = useState(() => AppState.currentState !== "background");
+  const [active, setActive] = useState(isActive);
 
   const send = useCallback(async (request: () => Promise<T>): Promise<T> => {
     const sentAt = moment();
     try {
       const data = await request();
-      setState((s) => answered(s, { data, receivedAt: moment(), sentAt }));
+      // Taken here, because React can run an updater later.
+      const receivedAt = moment();
+      setState((s) => answered(s, { data, receivedAt, sentAt }));
       setError(null);
       return data;
     } catch (e) {
@@ -51,12 +56,15 @@ export function usePoll<T extends DayFacts>(
   }, []);
 
   const ask = useCallback(async (): Promise<T | null> => {
+    const sentAt = moment();
     try {
       return await send(load);
     } catch (e) {
       // Signed out, or the order is gone: the old answer must not stay on the screen.
       if (e instanceof ApiError && (e.status === 401 || e.status === 404))
         setState((s) => ({ ...s, answer: null }));
+      // Without an answer about the state, every reason hides the profile.
+      else setState((s) => failed(s, sentAt));
       setError(errorMessage(e));
       return null;
     }
@@ -83,10 +91,15 @@ export function usePoll<T extends DayFacts>(
         stop();
         void poll(run);
       };
+      // The app can pause and come back while another screen has the focus.
+      const focusedAt = moment();
+      setState((s) => paused(s, focusedAt));
+      setActive(isActive());
       start();
       const subscription = AppState.addEventListener("change", (status) => {
         // An answer from before the pause must not show a profile again.
-        setState((s) => paused(s, moment()));
+        const at = moment();
+        setState((s) => paused(s, at));
         setActive(status === "active");
         if (status === "active") start();
         else stop();

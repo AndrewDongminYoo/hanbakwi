@@ -45,6 +45,7 @@ B may never have seen the connection, but B's partner can no longer connect to B
 This plan therefore also allows the wrong mark after an early end, by either person, until the round ends.
 The round screen offers it as "방금 연결은 다른 분이었어요".
 The two people still cannot connect to each other again in this round, because otherwise the mark would reopen the profile of a person who ended the conversation.
+In a later round, only the person who ended it can connect them again. The other one gets 409 `partnerFirst`.
 Task 6 adds this to the section "Wrong number" of the design.
 
 ## Global Constraints

@@ -85,7 +85,7 @@ export function profileLeft<T extends DayFacts>(
   if (!active || !answer?.data.connection || !answer.data.round) return 0;
   if (answer.data.connection.id === closing) return 0;
   if (failedAt && later(failedAt, answer.sentAt)) return 0;
-  if (pausedAt && !later(answer.sentAt, pausedAt)) return 0;
+  if (pausedAt && later(pausedAt, answer.sentAt)) return 0;
   const limit = Math.min(answer.data.round.remainingMs, PROFILE_FRESH_MS);
   return Math.max(0, limit - sinceSent(answer, now));
 }

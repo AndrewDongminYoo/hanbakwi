@@ -691,6 +691,9 @@ export function createOrder(
       penalties: loadPenalties(db, user.id),
     });
     if (reason) throw new ApiError(409, reason, BLOCK_MESSAGES[reason]);
+    // The number of rounds is fixed at the start, so a request that waited must not add a person.
+    if (loadDay(db, s.id).startedAt !== null)
+      throw new ApiError(409, "started", BLOCK_MESSAGES.started);
     const payment = quote(db, user, input, now);
     // The price may change while the sheet is open, for example when the early bird ends.
     if (payment.cash !== input.expectedCash)

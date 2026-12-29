@@ -467,6 +467,26 @@ test("the ready sample meetup can be tried at once, with 3 rounds for two tester
   assert.deepEqual(listVenues(a.db, a.clock.now), []);
 });
 
+test("nobody can buy a seat after the start, also when the request is older", async () => {
+  const a = app();
+  const cookie = await a.operator(PASSWORD);
+  const buyer = await a.join(1);
+  a.clock.now = START + 30 * MINUTE;
+  await start(a, cookie, "ready");
+  // Another process can start the rounds while this request waits for the database.
+  a.clock.now -= 1;
+  const refused = await a.buy(buyer, "ready");
+  assert.deepEqual([refused.status, refused.data.code], [409, "started"]);
+});
+
+test("the venue screen does not show a code longer than the check-in is open", async () => {
+  const a = app();
+  meetup(a, START + 10_000);
+  const cookie = await a.operator(PASSWORD);
+  a.clock.now = START + 2 * HOUR + 3000;
+  assert.equal((await venue(a, cookie)).data.codeEndsInMs, 7000);
+});
+
 test("no answer contains the secret or a name of the venue's guests", async () => {
   const a = app();
   const m = meetup(a, START);

@@ -283,8 +283,6 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     if (getToken) headers["x-client"] = "native";
     const token = getToken?.();
     if (token) headers.authorization = `Bearer ${token}`;
-    const network = () =>
-      new ApiError(0, "network", "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
     const abort = new AbortController();
     const timer = timeoutMs === undefined ? undefined : setTimeout(() => abort.abort(), timeoutMs);
     let response: Response;
@@ -296,14 +294,16 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
         method,
         signal: abort.signal,
       });
-      data = await response.json().catch(() => null);
+      data = await response.json().catch((error: unknown) => {
+        // A lost or broken body must not look like the answer `null`.
+        if (response.ok) throw error;
+        return null;
+      });
     } catch {
-      throw network();
+      throw new ApiError(0, "network", "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
       clearTimeout(timer);
     }
-    // The answer started, but its body did not arrive in time.
-    if (abort.signal.aborted) throw network();
     if (!response.ok) {
       throw new ApiError(
         response.status,

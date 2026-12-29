@@ -41,3 +41,23 @@ test("a request of the meetup day fails when the network is silent", async () =>
     }
   }
 });
+
+test("an answer without a readable body is a network error, but null is a valid answer", async () => {
+  const client = createClient({ baseUrl: "http://test" });
+  const answer = (body: string, status = 200) => {
+    globalThis.fetch = async () => new Response(body, { status });
+  };
+  const code = (request: Promise<unknown>) =>
+    request.then(
+      () => null,
+      (e: unknown) => (e instanceof ApiError ? e.code : e)
+    );
+  answer("<html>");
+  assert.equal(await code(client.venue("s")), "network");
+  answer("");
+  assert.equal(await code(client.day("s")), "network");
+  answer("<html>", 502);
+  assert.equal(await code(client.day("s")), "unknown");
+  answer("null");
+  assert.equal(await client.me(), null);
+});

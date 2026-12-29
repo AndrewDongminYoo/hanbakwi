@@ -68,10 +68,12 @@ export function venueView(db: Db, scheduleId: string, now: number): VenueView {
   const rounds = Math.max(paid.female, paid.male);
   const running =
     day.startedAt !== null && day.rounds !== null ? roundAt(day.startedAt, day.rounds, now) : null;
+  const open = checkInOpen(day.startsAt, endsAt, now);
+  const change = CODE_MS - (now % CODE_MS);
   return {
     canStart: waiting && now >= day.startsAt && GENDERS.every((g) => present[g] > 0),
-    code: checkInOpen(day.startsAt, endsAt, now) ? checkInCode(day.secret, now) : null,
-    codeEndsInMs: CODE_MS - (now % CODE_MS),
+    code: open ? checkInCode(day.secret, now) : null,
+    codeEndsInMs: open ? Math.min(change, endsAt - now) : change,
     ended: now >= endsAt,
     endsAt,
     hasRounds: hasRounds(day.programId),

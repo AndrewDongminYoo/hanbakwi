@@ -106,6 +106,8 @@ function ConnectForm({
         <>
           <TextInput
             accessibilityLabel="상대의 번호"
+            // The number on the screen and the one to send again must stay the same.
+            editable={!busy}
             keyboardType="number-pad"
             maxLength={2}
             onChangeText={(text) => {

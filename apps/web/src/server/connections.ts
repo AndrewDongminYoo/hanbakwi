@@ -1,0 +1,234 @@
+import { randomUUID } from "node:crypto";
+import {
+  ApiError,
+  connectionEnd,
+  MAX_WRONG_NUMBERS,
+  toProfileCard,
+  type ConnectInput,
+  type DayView,
+} from "@hanbakwi/domain";
+import type { User } from "./auth.ts";
+import {
+  currentRound,
+  dayView,
+  loadDay,
+  raiseRevision,
+  requireOrder,
+  type Day,
+} from "./check-in.ts";
+import { transaction, type Db } from "./db.ts";
+import { loadProfile } from "./profiles.ts";
+import { all, one, run } from "./service.ts";
+
+interface Connection {
+  endedAt: number | null;
+  id: string;
+  madeBy: string;
+  manId: string;
+  method: "number" | "scan";
+  round: number;
+  womanId: string;
+  wrongAt: number | null;
+}
+
+const CONNECTION_SQL = `SELECT id, round, man_id AS manId, woman_id AS womanId, made_by AS madeBy, method,
+  ended_at AS endedAt, wrong_at AS wrongAt FROM connections`;
+
+/** Newest first. The row ID decides, because two connections can have the same time. */
+const connectionsOf = (db: Db, scheduleId: string, userId: string, round: number) =>
+  all<Connection>(
+    db,
+    `${CONNECTION_SQL} WHERE schedule_id = ? AND round = ? AND ? IN (man_id, woman_id) ORDER BY rowid DESC`,
+    scheduleId,
+    round,
+    userId
+  );
+const validOf = (list: readonly Connection[]) => list.find((c) => c.wrongAt === null);
+
+function canType(db: Db, scheduleId: string, userId: string): boolean {
+  const wrong = one<{ n: number }>(
+    db,
+    `SELECT count(*) AS n FROM connections
+    WHERE schedule_id = ? AND made_by = ? AND method = 'number' AND wrong_at IS NOT NULL`,
+    scheduleId,
+    userId
+  );
+  return (wrong?.n ?? 0) < MAX_WRONG_NUMBERS;
+}
+
+/** What the member can do and see in a round in which they take part. */
+export function connectionState(
+  db: Db,
+  user: User,
+  scheduleId: string,
+  round: number
+): Pick<DayView, "connect" | "connection" | "ended"> {
+  const mine = connectionsOf(db, scheduleId, user.id, round);
+  const valid = validOf(mine);
+  if (!valid)
+    return {
+      connect: { canType: canType(db, scheduleId, user.id), last: mine[0]?.id ?? null },
+      connection: null,
+      ended: null,
+    };
+  const partnerId = valid.manId === user.id ? valid.womanId : valid.manId;
+  const partner = one<{ birthYear: number; jobGroup: string; number: number }>(
+    db,
+    `SELECT u.birth_year AS birthYear, u.job_group AS jobGroup, c.number FROM users u
+    JOIN check_ins c ON c.user_id = u.id WHERE u.id = ? AND c.schedule_id = ?`,
+    partnerId,
+    scheduleId
+  );
+  if (!partner) throw new Error("A connection needs two people who are checked in.");
+  if (valid.endedAt !== null)
+    return { connect: null, connection: null, ended: { id: valid.id, number: partner.number } };
+  return {
+    connect: null,
+    connection: {
+      byMe: valid.madeBy === user.id,
+      id: valid.id,
+      method: valid.method,
+      number: partner.number,
+      profile: toProfileCard(partner, loadProfile(db, partnerId)),
+    },
+    ended: null,
+  };
+}
+
+function findTarget(db: Db, user: User, day: Day, target: ConnectInput["target"]): string {
+  const [column, value] = "card" in target ? ["card", target.card] : ["number", target.number];
+  const found = one<{ id: string }>(
+    db,
+    `SELECT c.user_id AS id FROM check_ins c
+    JOIN orders o ON o.schedule_id = c.schedule_id AND o.user_id = c.user_id AND o.status = 'paid'
+    WHERE c.schedule_id = ? AND c.gender != ? AND c.${column} = ?`,
+    day.id,
+    user.gender,
+    value
+  );
+  if (!found)
+    throw new ApiError(
+      404,
+      "personNotFound",
+      "그 번호나 코드를 찾을 수 없어요. 상대의 화면을 다시 확인해 주세요."
+    );
+  return found.id;
+}
+
+export function connect(
+  db: Db,
+  user: User,
+  scheduleId: string,
+  input: ConnectInput,
+  clock: () => number
+): DayView {
+  return transaction(db, () => {
+    const now = clock();
+    requireOrder(db, user, scheduleId);
+    const day = loadDay(db, scheduleId);
+    const refuse = (code: string, message: string) => new ApiError(409, code, message);
+    const round = currentRound(db, day, user.id, now);
+    if (round === null) throw refuse("notInRound", "지금은 연결할 수 있는 라운드가 아니에요.");
+    if (input.round !== round)
+      throw refuse("roundChanged", "라운드가 바뀌었어요. 새 라운드의 상대와 연결해 주세요.");
+    const targetId = findTarget(db, user, day, input.target);
+    const mine = connectionsOf(db, scheduleId, user.id, round);
+    const valid = validOf(mine);
+    // Both people can act at the same time, so this comes before the check of the last connection.
+    if (valid?.endedAt === null && [valid.manId, valid.womanId].includes(targetId))
+      return dayView(db, user, scheduleId, now);
+    // A repeated or late request names an older connection. It must not open a profile again.
+    if (input.last !== (mine[0]?.id ?? null))
+      throw refuse("outdated", "연결 상태가 바뀌었어요. 화면을 확인하고 다시 시도해 주세요.");
+    if (currentRound(db, day, targetId, now) === null)
+      throw refuse("personNotInRound", "상대가 아직 이번 라운드에 참여하지 않아요.");
+    const method = "number" in input.target ? "number" : "scan";
+    if (method === "number" && !canType(db, scheduleId, user.id))
+      throw refuse(
+        "typingBlocked",
+        "번호를 여러 번 잘못 입력해서, 이제 QR 코드로만 연결할 수 있어요."
+      );
+    if (valid) throw refuse("alreadyConnected", "이번 라운드에는 이미 연결했어요.");
+    if (validOf(connectionsOf(db, scheduleId, targetId, round)))
+      throw refuse("personBusy", "상대가 이번 라운드에 이미 다른 분과 연결됐어요.");
+    const [manId, womanId] = user.gender === "male" ? [user.id, targetId] : [targetId, user.id];
+    const met = one(
+      db,
+      "SELECT 1 FROM connections WHERE schedule_id = ? AND man_id = ? AND woman_id = ? AND wrong_at IS NULL",
+      scheduleId,
+      manId,
+      womanId
+    );
+    if (met) throw refuse("alreadyMet", "이미 이야기한 분이에요.");
+    run(
+      db,
+      `INSERT INTO connections (id, schedule_id, round, man_id, woman_id, made_by, method, at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      randomUUID(),
+      scheduleId,
+      round,
+      manId,
+      womanId,
+      user.id,
+      method,
+      now
+    );
+    raiseRevision(db, scheduleId);
+    return dayView(db, user, scheduleId, now);
+  });
+}
+
+/** The same action again changes nothing, because its first answer can be lost. */
+function change(
+  db: Db,
+  user: User,
+  scheduleId: string,
+  connectionId: string,
+  clock: () => number,
+  action: "end" | "wrong"
+): DayView {
+  return transaction(db, () => {
+    const now = clock();
+    requireOrder(db, user, scheduleId);
+    const c = one<Connection>(
+      db,
+      `${CONNECTION_SQL} WHERE id = ? AND schedule_id = ? AND ? IN (man_id, woman_id)`,
+      connectionId,
+      scheduleId,
+      user.id
+    );
+    if (!c) throw new ApiError(404, "notFound", "연결을 찾을 수 없어요.");
+    if ((action === "end" ? c.endedAt : c.wrongAt) === null) {
+      const { startedAt } = loadDay(db, scheduleId);
+      // A wrong mark can correct an early end, because the other person cannot connect without it.
+      const endedAt = action === "wrong" ? null : c.endedAt;
+      if (
+        c.wrongAt !== null ||
+        startedAt === null ||
+        now >= connectionEnd({ endedAt, round: c.round }, startedAt)
+      )
+        throw new ApiError(409, "connectionOver", "이미 끝난 연결이에요.");
+      const column = action === "end" ? "ended_at" : "wrong_at";
+      run(db, `UPDATE connections SET ${column} = ? WHERE id = ?`, now, c.id);
+      raiseRevision(db, scheduleId);
+    }
+    return dayView(db, user, scheduleId, now);
+  });
+}
+
+export const endConnection = (
+  db: Db,
+  user: User,
+  scheduleId: string,
+  id: string,
+  clock: () => number
+) => change(db, user, scheduleId, id, clock, "end");
+
+/** Frees both people, as if the connection was never made. */
+export const markWrong = (
+  db: Db,
+  user: User,
+  scheduleId: string,
+  id: string,
+  clock: () => number
+) => change(db, user, scheduleId, id, clock, "wrong");

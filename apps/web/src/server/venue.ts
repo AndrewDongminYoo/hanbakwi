@@ -13,7 +13,7 @@ import {
   type VenueItem,
   type VenueView,
 } from "@hanbakwi/domain";
-import { addCheckIn, checkInCode, DAY_SQL, loadDay, type Day } from "./check-in.ts";
+import { addCheckIn, checkInCode, DAY_SQL, loadDay, raiseRevision, type Day } from "./check-in.ts";
 import { transaction, type Db } from "./db.ts";
 import { all, run } from "./service.ts";
 
@@ -113,6 +113,7 @@ export function startRounds(db: Db, scheduleId: string, clock: () => number): Ve
         plan.rounds,
         scheduleId
       );
+      raiseRevision(db, scheduleId);
     }
     return venueView(db, scheduleId, now);
   });

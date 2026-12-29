@@ -1,7 +1,7 @@
 import type { BlockReason, Payment, Refund } from "./booking.ts";
 import type { PickPhase } from "./matching.ts";
 import type { Restriction } from "./penalties.ts";
-import type { Profile } from "./profile.ts";
+import type { Profile, ProfileCard } from "./profile.ts";
 import type { MeetupCard } from "./search.ts";
 import type { Coupon, Gender, Meetup, PerGender, ScheduleState } from "./types.ts";
 
@@ -133,6 +133,11 @@ export interface MatchSession {
   phase: PickPhase;
   /** The screen for the check-in and the rounds is useful, from 24 hours before the start. */
   dayOpen: boolean;
+  /**
+   * Only a program without rounds has picks. The others get their result later,
+   * or none when nobody started the rounds.
+   */
+  result: "later" | "none" | "picks";
   submitted: boolean;
   people: MatchPerson[];
 }
@@ -210,6 +215,14 @@ export interface DayRound {
   nextTable: number | null;
 }
 
+export interface ConnectInput {
+  /** The round on the screen when the member scanned or typed. */
+  round: number;
+  /** The newest connection of the member in that round, wrong ones included. */
+  last: string | null;
+  target: { card: string } | { number: number };
+}
+
 /** The day of a meetup for one member. */
 export interface DayView {
   scheduleId: string;
@@ -227,6 +240,24 @@ export interface DayView {
   number: number | null;
   firstRound: number | null;
   round: DayRound | null;
+  /** The time of the server for this answer. */
+  at: number;
+  /** Grows with every change of this day. */
+  revision: number;
+  /** The value of the own QR code. */
+  card: string | null;
+  /** Null when the member cannot connect now. */
+  connect: { canType: boolean; last: string | null } | null;
+  /** Only while it is not over. */
+  connection: {
+    id: string;
+    byMe: boolean;
+    method: "number" | "scan";
+    number: number;
+    profile: ProfileCard;
+  } | null;
+  /** The connection of this round that somebody ended early. */
+  ended: { id: string; number: number } | null;
 }
 
 export interface VenueItem {
@@ -326,6 +357,8 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
       call<OrderView>("POST", `/orders/${id}/change`, expected),
     checkIn: (scheduleId: string, code: string) =>
       call<DayView>("POST", `/days/${scheduleId}/check-in`, { code }, DAY_TIMEOUT),
+    connect: (scheduleId: string, input: ConnectInput) =>
+      call<DayView>("POST", `/days/${scheduleId}/connections`, input, DAY_TIMEOUT),
     createOrder: (input: {
       scheduleId: string;
       couponId: string | null;
@@ -335,8 +368,12 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     }) => call<OrderView>("POST", "/orders", input),
     day: (scheduleId: string) =>
       call<DayView>("GET", `/days/${scheduleId}`, undefined, DAY_TIMEOUT),
+    endConnection: (scheduleId: string, id: string) =>
+      call<DayView>("POST", `/days/${scheduleId}/connections/${id}/end`, {}, DAY_TIMEOUT),
     home: () => call<Home>("GET", "/home"),
     logout: () => call<Ok>("POST", "/auth/logout", {}),
+    markWrong: (scheduleId: string, id: string) =>
+      call<DayView>("POST", `/days/${scheduleId}/connections/${id}/wrong`, {}, DAY_TIMEOUT),
     matches: () => call<MatchSession[]>("GET", "/matches"),
     me: () => call<Me | null>("GET", "/me"),
     meetup: (id: string) => call<MeetupDetail>("GET", `/meetups/${id}`),

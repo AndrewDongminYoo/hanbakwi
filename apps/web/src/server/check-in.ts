@@ -18,6 +18,7 @@ import {
   type ScheduleState,
 } from "@hanbakwi/domain";
 import type { User } from "./auth.ts";
+import { connectionState } from "./connections.ts";
 import { transaction, type Db } from "./db.ts";
 import { all, one, run } from "./service.ts";
 
@@ -29,6 +30,7 @@ export interface Day {
   durationMinutes: number;
   id: string;
   programId: ProgramId;
+  revision: number;
   rounds: number | null;
   secret: string;
   startedAt: number | null;
@@ -39,7 +41,7 @@ export interface Day {
 }
 
 export const DAY_SQL = `SELECT s.id, s.starts_at AS startsAt, s.state, s.venue, s.check_in_secret AS secret,
-  s.started_at AS startedAt, s.rounds, m.title, m.program_id AS programId, m.duration_minutes AS durationMinutes
+  s.started_at AS startedAt, s.rounds, s.revision, m.title, m.program_id AS programId, m.duration_minutes AS durationMinutes
   FROM schedules s JOIN meetups m ON m.id = s.meetup_id`;
 
 export function loadDay(db: Db, id: string): Day {
@@ -86,7 +88,12 @@ export function addCheckIn(
   );
 }
 
-function requireOrder(db: Db, user: User, scheduleId: string): void {
+/** The app uses this number to tell which of two answers is newer. */
+export function raiseRevision(db: Db, scheduleId: string): void {
+  run(db, "UPDATE schedules SET revision = revision + 1 WHERE id = ?", scheduleId);
+}
+
+export function requireOrder(db: Db, user: User, scheduleId: string): void {
   const order = one(
     db,
     "SELECT 1 FROM orders WHERE user_id = ? AND schedule_id = ? AND status = 'paid'",
@@ -144,6 +151,7 @@ export function checkIn(
         );
       }
       addCheckIn(db, day, user, now);
+      raiseRevision(db, scheduleId);
     }
     return dayView(db, user, scheduleId, now);
   });
@@ -152,15 +160,21 @@ export function checkIn(
 }
 
 const loadCheckIn = (db: Db, scheduleId: string, userId: string) =>
-  one<{ at: number; number: number | null }>(
+  one<{ at: number; card: string; number: number | null }>(
     db,
-    "SELECT at, number FROM check_ins WHERE schedule_id = ? AND user_id = ?",
+    "SELECT at, card, number FROM check_ins WHERE schedule_id = ? AND user_id = ?",
     scheduleId,
     userId
   );
 
-export const hasCheckedIn = (db: Db, scheduleId: string, userId: string): boolean =>
-  loadCheckIn(db, scheduleId, userId) !== undefined;
+/** The round in which this person takes part now, or null. */
+export function currentRound(db: Db, day: Day, userId: string, now: number): number | null {
+  if (day.startedAt === null || day.rounds === null) return null;
+  const running = roundAt(day.startedAt, day.rounds, now);
+  const arrival = loadCheckIn(db, day.id, userId);
+  if (!running || !arrival || firstRound(arrival.at, day.startedAt) > running.round) return null;
+  return running.round;
+}
 
 export function dayView(db: Db, user: User, scheduleId: string, now: number): DayView {
   requireOrder(db, user, scheduleId);
@@ -204,7 +218,13 @@ export function dayView(db: Db, user: User, scheduleId: string, now: number): Da
     const open = day.state === "confirmed" && checkInOpen(day.startsAt, endsAt, now);
     return open ? "checkIn" : "early";
   };
+  const own = currentRound(db, day, user.id, now);
   return {
+    ...(own === null
+      ? { connect: null, connection: null, ended: null }
+      : connectionState(db, user, scheduleId, own)),
+    at: now,
+    card: rotation ? (mine?.card ?? null) : null,
     checkedInAt: mine?.at ?? null,
     endsAt,
     firstRound: first,
@@ -214,6 +234,7 @@ export function dayView(db: Db, user: User, scheduleId: string, now: number): Da
     number: mine?.number ?? null,
     opensAt: day.startsAt - CHECK_IN_OPENS_MS,
     phase: phase(),
+    revision: day.revision,
     round,
     scheduleId,
     startsAt: day.startsAt,

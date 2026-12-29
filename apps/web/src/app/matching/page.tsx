@@ -40,7 +40,9 @@ export default async function Page({ searchParams }: PageProps<"/matching">) {
         </p>
       )}
       {tab === "past" && (
-        <p className="demo">상대를 고르고 매칭 결과를 확인하는 일은 앱에서 할 수 있어요.</p>
+        <p className="demo">
+          저녁 식탁 모임의 상대를 고르고 결과를 확인하는 일은 앱에서 할 수 있어요.
+        </p>
       )}
       {sessions.length === 0 && (
         <Empty
@@ -59,12 +61,14 @@ export default async function Page({ searchParams }: PageProps<"/matching">) {
           <p className="muted">{formatDateTime(s.startsAt)}</p>
           {tab === "past" && (
             <p>
-              {s.submitted
-                ? "선택을 보냈어요. 앱에서 결과를 확인해 주세요."
-                : s.phase === "open" && s.people.length > 0
-                  ? `${formatDateTime(s.endsAt + 86_400_000)}까지 앱에서 고를 수 있어요.`
+              {s.result !== "picks"
+                ? s.result === "none"
+                  ? "모임이 시작되지 않아서 결과가 없어요."
+                  : "결과는 준비 중이에요."
+                : s.submitted
+                  ? "선택을 보냈어요. 앱에서 결과를 확인해 주세요."
                   : s.phase === "open"
-                    ? "체크인한 분만 상대를 고를 수 있어요."
+                    ? `${formatDateTime(s.endsAt + 86_400_000)}까지 앱에서 고를 수 있어요.`
                     : "선택 기간이 끝났어요."}
             </p>
           )}

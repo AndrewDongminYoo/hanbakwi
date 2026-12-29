@@ -146,8 +146,8 @@ test("each recipient condition", async () => {
   assert.equal(has(newcomer.id), false, "the meetup has started but not ended");
   a.db
     .prepare("UPDATE schedules SET starts_at = ? WHERE id = ?")
-    .run(START - 2 * HOUR, `demo-${newcomer.id}`);
-  assert.equal(has(newcomer.id), true, "a two-hour meetup has just ended");
+    .run(START - 2.5 * HOUR, `demo-${newcomer.id}`);
+  assert.equal(has(newcomer.id), true, "an evening of 2.5 hours has just ended");
 
   const applied = await consenting(a, 4);
   await a.buy(applied.token, women.id);

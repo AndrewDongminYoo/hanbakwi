@@ -3,6 +3,7 @@ import {
   OFFER_MAX_PEOPLE,
   parseFilter,
   type Gender,
+  type ConnectInput,
   type IdentityInput,
 } from "@hanbakwi/domain";
 import {
@@ -23,6 +24,7 @@ import {
   type User,
 } from "./auth.ts";
 import { checkIn, dayView } from "./check-in.ts";
+import { connect, endConnection, markWrong } from "./connections.ts";
 import type { Db } from "./db.ts";
 import { sendOffers } from "./offers.ts";
 import { loadProfile, profileCard, saveProfile } from "./profiles.ts";
@@ -81,6 +83,17 @@ const quoteInput = (body: Record<string, unknown>) => ({
   useCredit: body.useCredit === true,
 });
 
+function connectInput(body: Record<string, unknown>): ConnectInput {
+  const target = body.target as Record<string, unknown> | null | undefined;
+  if (typeof target !== "object" || target === null) throw bad();
+  return {
+    last: body.last === null ? null : text(body.last),
+    round: amount(body.round),
+    target:
+      target.card === undefined ? { number: amount(target.number) } : { card: text(target.card) },
+  };
+}
+
 function member(c: Context): User {
   if (!c.user) throw new ApiError(401, "signInRequired", "로그인이 필요해요.");
   return c.user;
@@ -117,7 +130,7 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     (c) => (requireOperator(c), venueView(c.db, id(c), c.now)),
   ],
   ["GET", /^\/bookmarks$/, (c) => service.listBookmarks(c.db, member(c), c.now)],
-  ["GET", /^\/days\/([\w-]+)$/, (c) => dayView(c.db, member(c), id(c), c.now)],
+  ["GET", /^\/days\/([\w-]+)$/, (c) => dayView(c.db, member(c), id(c), c.clock())],
   ["GET", /^\/home$/, (c) => service.home(c.db, c.user, c.now)],
   ["GET", /^\/matches$/, (c) => service.listMatches(c.db, member(c), c.now)],
   ["GET", /^\/me$/, (c) => (c.user ? service.me(c.db, c.user, c.now) : null)],
@@ -184,6 +197,21 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     "POST",
     /^\/days\/([\w-]+)\/check-in$/,
     (c) => checkIn(c.db, member(c), id(c), text(c.body.code), c.clock),
+  ],
+  [
+    "POST",
+    /^\/days\/([\w-]+)\/connections$/,
+    (c) => connect(c.db, member(c), id(c), connectInput(c.body), c.clock),
+  ],
+  [
+    "POST",
+    /^\/days\/([\w-]+)\/connections\/([\w-]+)\/end$/,
+    (c) => endConnection(c.db, member(c), id(c), c.params[1] ?? "", c.clock),
+  ],
+  [
+    "POST",
+    /^\/days\/([\w-]+)\/connections\/([\w-]+)\/wrong$/,
+    (c) => markWrong(c.db, member(c), id(c), c.params[1] ?? "", c.clock),
   ],
   [
     "POST",

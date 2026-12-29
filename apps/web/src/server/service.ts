@@ -14,6 +14,7 @@ import {
   EARLY_BIRD_DAYS,
   EMPTY_FILTER,
   GENDERS,
+  hasRounds,
   HOUR,
   isClosingSoon,
   isPromo,
@@ -60,7 +61,7 @@ import {
   type WaitlistItem,
 } from "@hanbakwi/domain";
 import { hash, type User } from "./auth.ts";
-import { hasCheckedIn, loadDay, settleArrivals } from "./check-in.ts";
+import { loadDay, settleArrivals } from "./check-in.ts";
 import { transaction, type Db } from "./db.ts";
 
 type Param = number | string | null;
@@ -881,10 +882,10 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
   const meetup = loadMeetup(db, s.meetupId);
   const day = loadDay(db, scheduleId);
   const endsAt = meetupEnd(day);
-  const started = day.startedAt !== null;
-  const absent = started && !hasCheckedIn(db, scheduleId, user.id);
+  const picksOn = !hasRounds(day.programId);
   const phase = pickPhase(endsAt, now);
   const submitted =
+    picksOn &&
     one(
       db,
       "SELECT 1 FROM pick_submissions WHERE schedule_id = ? AND user_id = ?",
@@ -893,25 +894,15 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
     ) !== undefined;
   // Everyone is hidden until the meetup ends.
   const people =
-    phase === "upcoming" || absent
+    phase === "upcoming" || !picksOn
       ? []
-      : all<{
-          birthYear: number;
-          id: string;
-          jobGroup: string;
-          name: string;
-          number: number | null;
-          phone: string;
-        }>(
+      : all<{ birthYear: number; id: string; jobGroup: string; name: string; phone: string }>(
           db,
-          `SELECT u.id, u.name, u.phone, u.birth_year AS birthYear, u.job_group AS jobGroup, c.number
-          FROM orders o JOIN users u ON u.id = o.user_id
-          LEFT JOIN check_ins c ON c.schedule_id = o.schedule_id AND c.user_id = o.user_id
-          WHERE o.schedule_id = ? AND o.status = 'paid' AND u.gender != ? ORDER BY c.number IS NULL, c.number, o.rowid`,
+          `SELECT u.id, u.name, u.phone, u.birth_year AS birthYear, u.job_group AS jobGroup FROM orders o JOIN users u ON u.id = o.user_id
+     WHERE o.schedule_id = ? AND o.status = 'paid' AND u.gender != ? ORDER BY o.rowid`,
           scheduleId,
           user.gender
-          // After rounds, the list has the people and the numbers of the venue.
-        ).filter((p) => !started || p.number !== null);
+        );
   const picks = all<Pick>(
     db,
     'SELECT from_user AS "from", to_user AS "to" FROM picks WHERE schedule_id = ?',
@@ -927,10 +918,10 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
       id: p.id,
       jobGroup: p.jobGroup,
       picked: picks.some((k) => k.from === user.id && k.to === p.id),
-      // The numbers of the venue have no gap, so this is the same number for everybody who has one.
       seat: i + 1,
     })),
     phase,
+    result: picksOn ? "picks" : now >= endsAt && day.startedAt === null ? "none" : "later",
     scheduleId,
     startsAt: s.startsAt,
     submitted,
@@ -947,6 +938,8 @@ export function submitPicks(
 ): MatchSession {
   return transaction(db, () => {
     const session = matchSession(db, user, scheduleId, now);
+    if (session.result !== "picks")
+      throw new ApiError(409, "noPicks", "이 모임은 대화가 끝날 때 상대를 골라요.");
     if (session.phase !== "open")
       throw new ApiError(
         409,

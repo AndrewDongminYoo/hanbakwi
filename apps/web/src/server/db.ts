@@ -6,7 +6,7 @@ import { seed } from "./seed.ts";
 export type Db = DatabaseSync;
 
 /** The schema has no migrations. Raise this number with every change to it. */
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 const SCHEMA = `
 CREATE TABLE users (
@@ -31,7 +31,8 @@ CREATE TABLE schedules (
   cap_male INTEGER NOT NULL, cap_female INTEGER NOT NULL,
   born_male_from INTEGER, born_male_to INTEGER, born_female_from INTEGER, born_female_to INTEGER,
   check_in_secret TEXT NOT NULL DEFAULT (lower(hex(randomblob(32)))),
-  started_at INTEGER, rounds INTEGER, arrivals_settled INTEGER NOT NULL DEFAULT 0
+  started_at INTEGER, rounds INTEGER, arrivals_settled INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX schedules_start ON schedules (starts_at);
 CREATE TABLE orders (
@@ -61,8 +62,23 @@ CREATE TABLE admin_failures (at INTEGER NOT NULL);
 CREATE TABLE check_ins (
   schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id),
   gender TEXT NOT NULL, at INTEGER NOT NULL, number INTEGER,
-  PRIMARY KEY (schedule_id, user_id), UNIQUE (schedule_id, gender, number)
+  card TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
+  PRIMARY KEY (schedule_id, user_id), UNIQUE (schedule_id, gender, number), UNIQUE (schedule_id, user_id, gender)
 );
+CREATE TABLE connections (
+  id TEXT NOT NULL PRIMARY KEY, schedule_id TEXT NOT NULL REFERENCES schedules(id), round INTEGER NOT NULL,
+  man_id TEXT NOT NULL, man TEXT NOT NULL DEFAULT 'male' CHECK (man = 'male'),
+  woman_id TEXT NOT NULL, woman TEXT NOT NULL DEFAULT 'female' CHECK (woman = 'female'),
+  made_by TEXT NOT NULL REFERENCES users(id), method TEXT NOT NULL CHECK (method IN ('number','scan')),
+  at INTEGER NOT NULL, ended_at INTEGER, wrong_at INTEGER,
+  man_ended INTEGER NOT NULL DEFAULT 0, woman_ended INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY (schedule_id, man_id, man) REFERENCES check_ins (schedule_id, user_id, gender),
+  FOREIGN KEY (schedule_id, woman_id, woman) REFERENCES check_ins (schedule_id, user_id, gender)
+);
+CREATE INDEX connections_round ON connections (schedule_id, round);
+CREATE UNIQUE INDEX connection_of_pair ON connections (schedule_id, man_id, woman_id) WHERE wrong_at IS NULL;
+CREATE UNIQUE INDEX connection_of_man ON connections (schedule_id, round, man_id) WHERE wrong_at IS NULL;
+CREATE UNIQUE INDEX connection_of_woman ON connections (schedule_id, round, woman_id) WHERE wrong_at IS NULL;
 CREATE TABLE check_in_failures (schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id), at INTEGER NOT NULL);
 CREATE INDEX check_in_failures_member ON check_in_failures (schedule_id, user_id, at);
 CREATE TABLE picks (schedule_id TEXT NOT NULL REFERENCES schedules(id), from_user TEXT NOT NULL REFERENCES users(id), to_user TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (schedule_id, from_user, to_user));

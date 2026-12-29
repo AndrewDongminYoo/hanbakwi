@@ -338,6 +338,22 @@ function addPastSchedule(db: Db, today: number, now: number): void {
   }
 }
 
+const READY_OFFSET = 20;
+/** Introduction and ideal type of the sample people whom a tester can connect to. */
+const READY_PROFILES: Record<Gender, Array<[string, string]>> = {
+  female: [
+    [
+      "주말마다 한강에서 자전거를 타요. 요즘은 사워도우 빵을 굽는 재미에 빠졌어요.",
+      "이야기를 끝까지 들어주는 분",
+    ],
+    ["보드게임과 추리 소설을 좋아해요. 새로운 동네를 걷는 것도 좋아해요.", "함께 웃을 수 있는 분"],
+  ],
+  male: [
+    ["퇴근하고 수영을 해요. 여행을 가면 그 동네 서점에 꼭 들러요.", "자기 일을 좋아하는 분"],
+    ["기타를 조금 치고 캠핑을 자주 가요. 아침형 인간이에요.", "편하게 대화할 수 있는 분"],
+  ],
+};
+
 /**
  * A small meetup that starts in 30 minutes, so that the day of a meetup can be
  * tried at once. It is confirmed directly, because it has fewer than 6 people.
@@ -355,7 +371,15 @@ function addReadySchedule(db: Db, now: number): void {
     `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female)
     VALUES ('ready', 'm19', ?, 'confirmed', '홍대 바로 시작 클래식 샘플 장소', 29000, 19000, ?, ?)`
   ).run(now + CHECK_IN_OPENS_MS, CAPACITY, CAPACITY);
-  for (const gender of ["male", "female"] as const) fillSeats(db, "ready", gender, 2, 20, now);
+  const addProfile = db.prepare("INSERT INTO profiles VALUES (?, ?, ?)");
+  for (const [gender, profiles] of Object.entries(READY_PROFILES) as Array<
+    [Gender, Array<[string, string]>]
+  >) {
+    fillSeats(db, "ready", gender, profiles.length, READY_OFFSET, now);
+    profiles.forEach(([introduction, idealType], i) => {
+      addProfile.run(personId(gender, READY_OFFSET + i), introduction, idealType);
+    });
+  }
 }
 
 function fillSeats(
@@ -380,15 +404,15 @@ function fillSeats(
 }
 
 /**
- * Gives a new demo member one meetup that ended an hour ago, so that picking
- * and mutual matches can be tried immediately. Two people already picked them.
+ * Gives a new demo member one evening meetup that ended an hour ago, so that
+ * picking and mutual matches can be tried immediately. Two people already picked them.
  */
 export function addDemoSession(db: Db, user: { gender: Gender; id: string }, now: number): void {
   const scheduleId = `demo-${user.id}`;
   db.prepare(
     `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female, arrivals_settled)
-    VALUES (?, 'm01', ?, 'confirmed', '성수 샘플 장소', 0, 0, ?, ?, 1)`
-  ).run(scheduleId, now - 3 * HOUR, CAPACITY, CAPACITY);
+    VALUES (?, 'm07', ?, 'confirmed', '여의도 샘플 장소', 0, 0, ?, ?, 1)`
+  ).run(scheduleId, now - 3.5 * HOUR, CAPACITY, CAPACITY);
   const other: Gender = user.gender === "male" ? "female" : "male";
   fillSeats(db, scheduleId, other, 6, 0, now);
   fillSeats(db, scheduleId, user.gender, 5, 0, now);

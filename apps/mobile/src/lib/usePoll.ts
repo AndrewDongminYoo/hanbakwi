@@ -1,3 +1,4 @@
+import { ApiError } from "@hanbakwi/domain";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
@@ -25,6 +26,7 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
   /** The clock behind `sentAt` stops while the phone sleeps, so an old countdown is wrong. */
   const [stale, setStale] = useState(false);
   const latest = useRef(0);
+  const sleeps = useRef(0);
 
   const ask = useCallback(async (request: () => Promise<T>): Promise<T> => {
     const id = ++latest.current;
@@ -50,6 +52,8 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
           const passed = performance.now() - sentAt;
           if (change !== null) wait = Math.min(POLL_MS, Math.max(0, change - passed) + 100);
         } catch (e) {
+          // Signed out, or the order is gone: the old answer must not stay on the screen.
+          if (e instanceof ApiError && (e.status === 401 || e.status === 404)) setAnswer(null);
           setError(errorMessage(e));
         }
         if (own === run) timer = setTimeout(() => void poll(own), wait);
@@ -69,6 +73,7 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
         if (state === "background") {
           // An answer from before the sleep must not count as new.
           latest.current += 1;
+          sleeps.current += 1;
           setStale(true);
         }
       });
@@ -78,11 +83,23 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
       };
     }, [ask, load, next])
   );
+  /** Sends a change. Its answer is newer than every poll that was sent before it arrived. */
+  const act = useCallback(async (request: () => Promise<T>): Promise<void> => {
+    const own = sleeps.current;
+    const sentAt = performance.now();
+    const data = await request();
+    latest.current += 1;
+    // After a sleep `sentAt` is wrong, so the next poll shows the change.
+    if (own !== sleeps.current) return;
+    setAnswer({ data, receivedAt: performance.now(), sentAt });
+    setError(null);
+    setStale(false);
+  }, []);
   const reload = useCallback(
     () => ask(load).then(undefined, (e: unknown) => setError(errorMessage(e))),
     [ask, load]
   );
-  return { answer, ask, error, reload, stale };
+  return { act, answer, error, reload, stale };
 }
 
 /** Milliseconds left of a duration that the server sent, never below 0. */

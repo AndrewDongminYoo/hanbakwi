@@ -594,10 +594,11 @@ interface OrderRow {
   venue: string;
   coupon_revoked: number;
   checked_in: number;
+  started_at: number | null;
 }
 
 const ORDER_SQL = `SELECT o.*, EXISTS (SELECT 1 FROM coupons c WHERE c.order_id = o.id AND c.revoked = 1) AS coupon_revoked,
-  EXISTS (SELECT 1 FROM check_ins k WHERE k.schedule_id = o.schedule_id AND k.user_id = o.user_id) AS checked_in, s.meetup_id, s.starts_at, s.state AS schedule_state, s.venue, m.title, m.region_id
+  EXISTS (SELECT 1 FROM check_ins k WHERE k.schedule_id = o.schedule_id AND k.user_id = o.user_id) AS checked_in, s.started_at, s.meetup_id, s.starts_at, s.state AS schedule_state, s.venue, m.title, m.region_id
   FROM orders o JOIN schedules s ON s.id = o.schedule_id JOIN meetups m ON m.id = s.meetup_id`;
 
 const paymentOf = (o: OrderRow): Payment => ({
@@ -784,7 +785,9 @@ function refund(db: Db, orderId: string, status: OrderStatus, percent: number, n
 
 function requireActive(o: OrderRow, now: number): void {
   if (o.status !== "paid") throw new ApiError(409, "notActive", "이미 처리된 신청이에요.");
-  if (o.starts_at <= now) throw new ApiError(409, "started", BLOCK_MESSAGES.started);
+  // A request that waited for the database can be older than the start of the rounds.
+  if (o.starts_at <= now || o.started_at !== null)
+    throw new ApiError(409, "started", BLOCK_MESSAGES.started);
   if (o.checked_in) throw new ApiError(409, "checkedIn", "체크인한 뒤에는 취소할 수 없어요.");
 }
 

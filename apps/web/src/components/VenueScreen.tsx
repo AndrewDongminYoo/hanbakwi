@@ -81,12 +81,18 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
   const passed = now - sentAt;
   const codeLeft = view.codeEndsInMs - passed;
   const code = codeLeft > 0 ? view.code : null;
+  const roundLeft = (view.round?.remainingMs ?? 0) - passed;
 
   async function start() {
     setBusy(true);
     setStartError(null);
     try {
-      await load(() => api.startRounds(scheduleId));
+      const sentAt = performance.now();
+      const view = await api.startRounds(scheduleId);
+      // This is newer than every poll that was sent before it arrived.
+      latest.current += 1;
+      setAnswer({ sentAt, view });
+      setNow(performance.now());
       setConfirming(false);
     } catch (e) {
       setStartError(errorMessage(e));
@@ -138,12 +144,13 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
             </strong>
           </p>
         ))}
-        {view.round && (
+        {view.round && roundLeft <= 0 && <p>지금 라운드를 확인하고 있어요.</p>}
+        {view.round && roundLeft > 0 && (
           <>
             <h2>
               {view.round.current} / {view.round.total} 라운드
             </h2>
-            <p className="code">{formatLeft(view.round.remainingMs - passed)}</p>
+            <p className="code">{formatLeft(roundLeft)}</p>
             <p className="muted">{formatDateTime(view.endsAt)}에 끝나요.</p>
           </>
         )}

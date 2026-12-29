@@ -479,6 +479,21 @@ test("nobody can buy a seat after the start, also when the request is older", as
   assert.deepEqual([refused.status, refused.data.code], [409, "started"]);
 });
 
+test("nobody can cancel after the start, also when the request is older", async () => {
+  const a = app();
+  const cookie = await a.operator(PASSWORD);
+  const token = await a.join(1);
+  const { id } = (await a.buy(token, "ready")).data;
+  a.clock.now = START + 30 * MINUTE;
+  await start(a, cookie, "ready");
+  a.clock.now -= 1;
+  const refused = await a.call<{ code: string }>("POST", `/orders/${id}/cancel`, token, {
+    cash: 0,
+    credit: 0,
+  });
+  assert.deepEqual([refused.status, refused.data.code], [409, "started"]);
+});
+
 test("the venue screen does not show a code longer than the check-in is open", async () => {
   const a = app();
   meetup(a, START + 10_000);

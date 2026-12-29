@@ -24,7 +24,7 @@ const nextChange = (day: DayView) => day.round?.remainingMs ?? null;
 function Day({ scheduleId }: { scheduleId: string }) {
   const router = useRouter();
   const load = useCallback(() => api.day(scheduleId), [scheduleId]);
-  const { answer, ask, error, reload, stale } = usePoll(load, nextChange);
+  const { act, answer, error, reload, stale } = usePoll(load, nextChange);
   const day = answer?.data;
   const left = useLeft(answer, day?.round?.remainingMs ?? null);
   /** The round is over or unknown until the server answers again. */
@@ -57,7 +57,7 @@ function Day({ scheduleId }: { scheduleId: string }) {
       {day.phase === "early" && <T>{formatDateTime(day.opensAt)}부터 체크인할 수 있어요.</T>}
       {day.phase === "checkIn" && (
         <CheckIn
-          onSend={(code) => ask(() => api.checkIn(scheduleId, code))}
+          onSend={(code) => act(() => api.checkIn(scheduleId, code))}
           scheduleId={scheduleId}
         />
       )}

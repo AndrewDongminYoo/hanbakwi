@@ -24,9 +24,11 @@ const nextChange = (day: DayView) => day.round?.remainingMs ?? null;
 function Day({ scheduleId }: { scheduleId: string }) {
   const router = useRouter();
   const load = useCallback(() => api.day(scheduleId), [scheduleId]);
-  const { answer, ask, error, reload } = usePoll(load, nextChange);
+  const { answer, ask, error, reload, stale } = usePoll(load, nextChange);
   const day = answer?.data;
   const left = useLeft(answer, day?.round?.remainingMs ?? null);
+  /** The round is over or unknown until the server answers again. */
+  const unknown = !!day?.round && (stale || left === 0);
   if (!day)
     return (
       <Screen>
@@ -49,7 +51,7 @@ function Day({ scheduleId }: { scheduleId: string }) {
           </T>
         </Box>
       )}
-      {day.late && day.phase !== "ended" && (
+      {day.late && day.phase !== "ended" && day.phase !== "notStarted" && (
         <T tone="warn">시작하고 5분이 지나 도착해서 지각으로 기록돼요.</T>
       )}
       {day.phase === "early" && <T>{formatDateTime(day.opensAt)}부터 체크인할 수 있어요.</T>}
@@ -59,8 +61,9 @@ function Day({ scheduleId }: { scheduleId: string }) {
           scheduleId={scheduleId}
         />
       )}
-      {day.phase === "waiting" && <Waiting day={day} left={left} />}
-      {day.phase === "round" && <Round day={day} left={left} />}
+      {unknown && <T>지금 라운드를 확인하고 있어요.</T>}
+      {!unknown && day.phase === "waiting" && <Waiting day={day} left={left} />}
+      {!unknown && day.phase === "round" && <Round day={day} left={left} />}
       {day.phase === "notStarted" && (
         <T>운영자가 라운드를 시작하지 않은 채로 모임 시간이 끝났어요.</T>
       )}

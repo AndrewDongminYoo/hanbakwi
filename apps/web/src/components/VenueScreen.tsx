@@ -47,10 +47,13 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
     let stopped = false;
     const poll = async () => {
       let wait = POLL_MS;
+      const sentAt = performance.now();
       try {
         const view = await load(() => api.venue(scheduleId));
         // Asks again as soon as the code or the round changes.
-        wait = Math.min(POLL_MS, view.codeEndsInMs, view.round?.remainingMs ?? POLL_MS) + 100;
+        const change = Math.min(view.codeEndsInMs, view.round?.remainingMs ?? POLL_MS);
+        const passed = performance.now() - sentAt;
+        wait = Math.min(POLL_MS, Math.max(0, change - passed) + 100);
       } catch (e) {
         setError(errorMessage(e));
       }

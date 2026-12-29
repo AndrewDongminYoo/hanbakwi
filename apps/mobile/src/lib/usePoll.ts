@@ -21,6 +21,8 @@ export interface Answer<T> {
 export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | null) {
   const [answer, setAnswer] = useState<Answer<T> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The clock behind `sentAt` stops while the phone sleeps, so an old countdown is wrong. */
+  const [stale, setStale] = useState(false);
   const latest = useRef(0);
 
   const ask = useCallback(async (request: () => Promise<T>): Promise<T> => {
@@ -30,6 +32,7 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
     if (id === latest.current) {
       setAnswer({ data, sentAt });
       setError(null);
+      setStale(false);
     }
     return data;
   }, []);
@@ -40,9 +43,11 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
       let run = 0;
       const poll = async (own: number) => {
         let wait = POLL_MS;
+        const sentAt = performance.now();
         try {
           const change = next(await ask(load));
-          if (change !== null) wait = Math.min(POLL_MS, change + 100);
+          const passed = performance.now() - sentAt;
+          if (change !== null) wait = Math.min(POLL_MS, Math.max(0, change - passed) + 100);
         } catch (e) {
           setError(errorMessage(e));
         }
@@ -57,9 +62,15 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
         void poll(run);
       };
       start();
-      const subscription = AppState.addEventListener("change", (state) =>
-        state === "active" ? start() : stop()
-      );
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") return start();
+        stop();
+        if (state === "background") {
+          // An answer from before the sleep must not count as new.
+          latest.current += 1;
+          setStale(true);
+        }
+      });
       return () => {
         stop();
         subscription.remove();
@@ -70,7 +81,7 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
     () => ask(load).then(undefined, (e: unknown) => setError(errorMessage(e))),
     [ask, load]
   );
-  return { answer, ask, error, reload };
+  return { answer, ask, error, reload, stale };
 }
 
 /** Milliseconds left of a duration that the server sent, never below 0. */

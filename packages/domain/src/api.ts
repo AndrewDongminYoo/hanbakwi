@@ -131,6 +131,8 @@ export interface MatchSession {
   startsAt: number;
   endsAt: number;
   phase: PickPhase;
+  /** The screen for the check-in and the rounds is useful, from 24 hours before the start. */
+  dayOpen: boolean;
   submitted: boolean;
   people: MatchPerson[];
 }
@@ -260,6 +262,9 @@ export class ApiError extends Error {
   }
 }
 
+/** A silent network must not stop the screens that ask for the state again and again. */
+const DAY_TIMEOUT = 8000;
+
 export interface ClientOptions {
   baseUrl: string;
   /** Bearer token for clients without cookies. */
@@ -267,23 +272,38 @@ export interface ClientOptions {
 }
 
 export function createClient({ baseUrl, getToken }: ClientOptions) {
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    timeoutMs?: number
+  ): Promise<T> {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["content-type"] = "application/json";
     if (getToken) headers["x-client"] = "native";
     const token = getToken?.();
     if (token) headers.authorization = `Bearer ${token}`;
+    const network = () =>
+      new ApiError(0, "network", "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    const abort = new AbortController();
+    const timer = timeoutMs === undefined ? undefined : setTimeout(() => abort.abort(), timeoutMs);
     let response: Response;
+    let data;
     try {
       response = await fetch(`${baseUrl}/api${path}`, {
         body: body === undefined ? undefined : JSON.stringify(body),
         headers,
         method,
+        signal: abort.signal,
       });
+      data = await response.json().catch(() => null);
     } catch {
-      throw new ApiError(0, "network", "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      throw network();
+    } finally {
+      clearTimeout(timer);
     }
-    const data = await response.json().catch(() => null);
+    // The answer started, but its body did not arrive in time.
+    if (abort.signal.aborted) throw network();
     if (!response.ok) {
       throw new ApiError(
         response.status,
@@ -305,7 +325,7 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     changeOrder: (id: string, expected: { credit: number }) =>
       call<OrderView>("POST", `/orders/${id}/change`, expected),
     checkIn: (scheduleId: string, code: string) =>
-      call<DayView>("POST", `/days/${scheduleId}/check-in`, { code }),
+      call<DayView>("POST", `/days/${scheduleId}/check-in`, { code }, DAY_TIMEOUT),
     createOrder: (input: {
       scheduleId: string;
       couponId: string | null;
@@ -313,7 +333,8 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
       consents: string[];
       expectedCash: number;
     }) => call<OrderView>("POST", "/orders", input),
-    day: (scheduleId: string) => call<DayView>("GET", `/days/${scheduleId}`),
+    day: (scheduleId: string) =>
+      call<DayView>("GET", `/days/${scheduleId}`, undefined, DAY_TIMEOUT),
     home: () => call<Home>("GET", "/home"),
     logout: () => call<Ok>("POST", "/auth/logout", {}),
     matches: () => call<MatchSession[]>("GET", "/matches"),
@@ -334,10 +355,11 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     sendOffers: (input: OfferInput) => call<OfferResult>("POST", "/admin/offers", input),
     setAdConsent: (on: boolean) => call<Ok>(on ? "PUT" : "DELETE", "/ad-consent"),
     startRounds: (scheduleId: string) =>
-      call<VenueView>("POST", `/admin/venues/${scheduleId}/start`, {}),
+      call<VenueView>("POST", `/admin/venues/${scheduleId}/start`, {}, DAY_TIMEOUT),
     submitPicks: (scheduleId: string, ids: string[]) =>
       call<MatchSession>("POST", `/matches/${scheduleId}/picks`, { ids }),
-    venue: (scheduleId: string) => call<VenueView>("GET", `/admin/venues/${scheduleId}`),
+    venue: (scheduleId: string) =>
+      call<VenueView>("GET", `/admin/venues/${scheduleId}`, undefined, DAY_TIMEOUT),
     verify: (phone: string, code: string, identity?: IdentityInput) =>
       call<{ needsSignup: boolean; token: string | null }>("POST", "/auth/verify", {
         code,

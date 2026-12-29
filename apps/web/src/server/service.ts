@@ -873,7 +873,9 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
   if (!hasActiveOrder(db, user, scheduleId)) throw notFound("모임을");
   const s = loadSchedule(db, scheduleId, now);
   const meetup = loadMeetup(db, s.meetupId);
-  const endsAt = meetupEnd(loadDay(db, scheduleId));
+  const day = loadDay(db, scheduleId);
+  const endsAt = meetupEnd(day);
+  const started = day.startedAt !== null;
   const phase = pickPhase(endsAt, now);
   const submitted =
     one(
@@ -886,13 +888,24 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
   const people =
     phase === "upcoming"
       ? []
-      : all<{ birthYear: number; id: string; jobGroup: string; name: string; phone: string }>(
+      : all<{
+          birthYear: number;
+          id: string;
+          jobGroup: string;
+          name: string;
+          number: number | null;
+          phone: string;
+        }>(
           db,
-          `SELECT u.id, u.name, u.phone, u.birth_year AS birthYear, u.job_group AS jobGroup FROM orders o JOIN users u ON u.id = o.user_id
-     WHERE o.schedule_id = ? AND o.status = 'paid' AND u.gender != ? ORDER BY o.rowid`,
+          `SELECT u.id, u.name, u.phone, u.birth_year AS birthYear, u.job_group AS jobGroup, c.number
+          FROM orders o JOIN users u ON u.id = o.user_id
+          LEFT JOIN check_ins c ON c.schedule_id = o.schedule_id AND c.user_id = o.user_id
+          WHERE o.schedule_id = ? AND o.status = 'paid' AND u.gender != ? ORDER BY CASE WHEN ? THEN c.number END, o.rowid`,
           scheduleId,
-          user.gender
-        );
+          user.gender,
+          started ? 1 : 0
+          // After rounds, the list has the people and the numbers of the venue.
+        ).filter((p) => !started || p.number !== null);
   const picks = all<Pick>(
     db,
     'SELECT from_user AS "from", to_user AS "to" FROM picks WHERE schedule_id = ?',
@@ -900,6 +913,7 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
   );
   const matched = submitted ? mutualMatches(picks, user.id) : [];
   return {
+    dayOpen: s.state === "confirmed" && now >= s.startsAt - DAY && now < endsAt,
     endsAt,
     people: people.map((p, i) => ({
       birthBand: birthBand(p.birthYear),
@@ -907,7 +921,7 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
       id: p.id,
       jobGroup: p.jobGroup,
       picked: picks.some((k) => k.from === user.id && k.to === p.id),
-      seat: i + 1,
+      seat: started && p.number !== null ? p.number : i + 1,
     })),
     phase,
     scheduleId,

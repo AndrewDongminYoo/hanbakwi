@@ -126,7 +126,7 @@ export function checkIn(
         throw new ApiError(
           429,
           "tooManyAttempts",
-          "코드를 여러 번 잘못 입력했어요. 5분 뒤에 다시 시도해 주세요."
+          "코드를 여러 번 잘못 입력했어요. 길면 5분 뒤에 다시 시도할 수 있어요."
         );
       if (!codeMatches(day.secret, code, now)) {
         run(db, "INSERT INTO check_in_failures VALUES (?, ?, ?)", scheduleId, user.id, now);

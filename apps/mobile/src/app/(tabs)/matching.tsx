@@ -1,10 +1,4 @@
-import {
-  checkInOpen,
-  formatDateTime,
-  MAX_PICKS,
-  PICK_WINDOW,
-  type MatchSession,
-} from "@hanbakwi/domain";
+import { formatDateTime, MAX_PICKS, PICK_WINDOW, type MatchSession } from "@hanbakwi/domain";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -43,14 +37,14 @@ function Sessions() {
   const { data, error, onRefresh, refreshing, reload, setData } = useLoad(api.matches);
   const router = useRouter();
   const now = Date.now();
-  const today = data?.filter((s) => checkInOpen(s.startsAt, s.endsAt, now)) ?? [];
+  const today = data?.filter((s) => s.dayOpen) ?? [];
   const sessions = data?.filter((s) => tabOf(s, now) === tab) ?? [];
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} top>
       <T tone="h1">매칭</T>
       {today.map((s) => (
         <Box key={s.scheduleId}>
-          <T tone="accent">오늘의 모임</T>
+          <T tone="accent">곧 만나요</T>
           <T tone="h2">{s.title}</T>
           <T tone="muted">{formatDateTime(s.startsAt)}</T>
           <Button

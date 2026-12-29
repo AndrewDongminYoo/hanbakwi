@@ -261,6 +261,52 @@ test("the picks open at the calculated end", async () => {
   assert.equal((await m.day(man.token)).phase, "ended");
 });
 
+test("the picks of a started meetup use the numbers of the venue, without absent people", async () => {
+  const a = app();
+  const m = meetup(a, START);
+  const cookie = await a.operator(PASSWORD);
+  const [man, first, second] = [
+    await m.member(1),
+    await m.member(2, "female"),
+    await m.member(3, "female"),
+  ];
+  await m.member(4, "female");
+  await m.enter(man.token);
+  // They arrive in another order than they paid.
+  await m.enter(second.token);
+  await m.enter(first.token);
+  await start(a, cookie);
+  a.clock.now = START + 30 * MINUTE;
+  const session = (await a.call<MatchSession[]>("GET", "/matches", man.token)).data.find(
+    (s) => s.scheduleId === "day"
+  );
+  assert.deepEqual(
+    session?.people.map((p) => [p.seat, p.id]),
+    [
+      [1, second.id],
+      [2, first.id],
+    ]
+  );
+});
+
+test("the server says when the screen of the day can be opened", async () => {
+  const a = app();
+  const m = meetup(a, START + DAY);
+  const { token } = await m.member(1);
+  const open = async () =>
+    (await a.call<MatchSession[]>("GET", "/matches", token)).data.find(
+      (s) => s.scheduleId === "day"
+    )?.dayOpen;
+  a.clock.now = START - 1;
+  assert.equal(await open(), false);
+  a.clock.now = START;
+  assert.equal(await open(), true);
+  a.clock.now = START + DAY + 2 * HOUR - 1;
+  assert.equal(await open(), true);
+  a.clock.now += 1;
+  assert.equal(await open(), false);
+});
+
 test("only the operator can open the venue screen and start", async () => {
   const a = app();
   const m = meetup(a, START);

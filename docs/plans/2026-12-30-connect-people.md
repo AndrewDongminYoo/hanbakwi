@@ -44,6 +44,7 @@ B may never have seen the connection, but B's partner can no longer connect to B
 
 This plan therefore also allows the wrong mark after an early end, by either person, until the round ends.
 The round screen offers it as "방금 연결은 다른 분이었어요".
+The two people still cannot connect to each other again in this round, because otherwise the mark would reopen the profile of a person who ended the conversation.
 Task 6 adds this to the section "Wrong number" of the design.
 
 ## Global Constraints
@@ -153,7 +154,8 @@ Task 6 adds this to the section "Wrong number" of the design.
 5. `input.last` is the ID of the newest connection of the member in this round, wrong ones included, or both are null. Otherwise 409 `outdated`.
 6. The target takes part in the current round. Otherwise 409 `personNotInRound`.
 7. For a number: the member made fewer than 3 connections by number that were marked as wrong in this meetup. Otherwise 409 `typingBlocked`.
-8. The member had no valid connection in this round (409 `alreadyConnected`), the target had none (409 `personBusy`), and the pair had none in this meetup (409 `alreadyMet`).
+8. The member and the target had no connection in this round that ended early, also not one that was marked as wrong later. Otherwise 409 `connectionOver`.
+9. The member had no valid connection in this round (409 `alreadyConnected`), the target had none (409 `personBusy`), and the pair had none in this meetup (409 `alreadyMet`).
 
 Messages: `roundChanged` "라운드가 바뀌었어요. 새 라운드의 상대와 연결해 주세요.", `personNotFound` "그 번호나 코드를 찾을 수 없어요. 상대의 화면을 다시 확인해 주세요.", `personNotInRound` "상대가 아직 이번 라운드에 참여하지 않아요.", `personBusy` "상대가 이번 라운드에 이미 다른 분과 연결됐어요.", `alreadyMet` "이미 이야기한 분이에요.", `typingBlocked` "번호를 여러 번 잘못 입력해서, 이제 QR 코드로만 연결할 수 있어요.", `outdated` "연결 상태가 바뀌었어요. 화면을 확인하고 다시 시도해 주세요."
 

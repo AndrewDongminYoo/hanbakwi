@@ -148,6 +148,9 @@ export function connect(
         "typingBlocked",
         "번호를 여러 번 잘못 입력해서, 이제 QR 코드로만 연결할 수 있어요."
       );
+    // Somebody ended this conversation, so a wrong mark frees both only for other people.
+    if (mine.some((c) => c.endedAt !== null && [c.manId, c.womanId].includes(targetId)))
+      throw refuse("connectionOver", "이번 라운드에 이미 대화를 마친 분이에요.");
     if (valid) throw refuse("alreadyConnected", "이번 라운드에는 이미 연결했어요.");
     if (validOf(connectionsOf(db, scheduleId, targetId, round)))
       throw refuse("personBusy", "상대가 이번 라운드에 이미 다른 분과 연결됐어요.");

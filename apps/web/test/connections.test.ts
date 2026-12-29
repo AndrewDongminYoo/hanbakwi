@@ -224,6 +224,21 @@ test("an early end can still be marked as wrong in the same round", async () => 
   assert.deepEqual(code(await late.act(late.woman(1), old, "wrong")), [409, "connectionOver"]);
 });
 
+test("a wrong mark after an early end does not reopen the profile of that person", async () => {
+  const r = await running();
+  const id = idOf((await r.connect(r.man(1), { number: 1 })).data);
+  // The woman ended the conversation. The man must not get her profile back in this round.
+  await r.act(r.woman(1), id, "end");
+  await r.act(r.man(1), id, "wrong");
+  const { card } = await r.m.day(r.woman(1).token);
+  for (const target of [{ number: 1 }, { card: card ?? "" }])
+    assert.deepEqual(code(await r.connect(r.man(1), target)), [409, "connectionOver"]);
+  assert.deepEqual(code(await r.connect(r.woman(1), { number: 1 })), [409, "connectionOver"]);
+  // It was a mistake, and the plan brings them together later.
+  r.a.clock.now += ROUND;
+  assert.equal((await r.connect(r.man(1), { number: 1 })).status, 200);
+});
+
 test("the same action twice is accepted, another action after the end is not", async () => {
   const r = await running();
   const [ended, wrong, over] = [

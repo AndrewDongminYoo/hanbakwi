@@ -1,12 +1,20 @@
-import { formatDateTime, formatLeft, GENDER_NAMES, type DayView } from "@hanbakwi/domain";
+import {
+  formatDateTime,
+  formatLeft,
+  GENDER_NAMES,
+  parseCheckInText,
+  type DayView,
+} from "@hanbakwi/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { TextInput, View } from "react-native";
 import { CodeScanner } from "@/components/CodeScanner";
+import { Connect, Connected, Ended } from "@/components/Partner";
+import { PersonQr } from "@/components/PersonQr";
 import { SignInGate } from "@/components/SignInGate";
 import { Box, Button, colors, Screen, Sheet, Status, styles, T } from "@/components/ui";
 import { api, errorMessage, useSession } from "@/lib/session";
-import { useLeft, usePoll } from "@/lib/usePoll";
+import { useLeft, usePoll, useProfileVisible } from "@/lib/usePoll";
 
 export default function DayScreen() {
   const { scheduleId } = useLocalSearchParams<{ scheduleId: string }>();
@@ -24,9 +32,10 @@ const nextChange = (day: DayView) => day.round?.remainingMs ?? null;
 function Day({ scheduleId }: { scheduleId: string }) {
   const router = useRouter();
   const load = useCallback(() => api.day(scheduleId), [scheduleId]);
-  const { act, answer, error, reload } = usePoll(load, nextChange);
-  const day = answer?.data;
-  const left = useLeft(answer, day?.round?.remainingMs ?? null);
+  const { act, active, close, error, reload, state } = usePoll(load, nextChange);
+  const profileVisible = useProfileVisible(state, active);
+  const day = state.answer?.data;
+  const left = useLeft(state.answer, day?.round?.remainingMs ?? null);
   /** The round is over or unknown until the server answers again. */
   const unknown = !!day?.round && left === 0;
   if (!day)
@@ -49,6 +58,10 @@ function Day({ scheduleId }: { scheduleId: string }) {
           <T tone="h1">
             {GENDER_NAMES[day.gender]} {day.number}번
           </T>
+          {/* It stays without a network, so that the other person can scan it. */}
+          {day.card && day.phase !== "ended" && day.phase !== "notStarted" && (
+            <PersonQr value={day.card} />
+          )}
         </Box>
       )}
       {day.late && day.phase !== "ended" && day.phase !== "notStarted" && (
@@ -63,23 +76,60 @@ function Day({ scheduleId }: { scheduleId: string }) {
       )}
       {unknown && <T>지금 라운드를 확인하고 있어요.</T>}
       {!unknown && day.phase === "waiting" && <Waiting day={day} left={left} />}
-      {!unknown && day.phase === "round" && <Round day={day} left={left} />}
+      {!unknown && day.phase === "round" && day.round && (
+        <>
+          <Round day={day} left={left} />
+          {day.connection ? (
+            <Connected
+              connection={day.connection}
+              day={day}
+              key={day.connection.id}
+              onAction={(id, action) => {
+                close(id);
+                return act(() =>
+                  action === "end"
+                    ? api.endConnection(scheduleId, id)
+                    : api.markWrong(scheduleId, id)
+                );
+              }}
+              visible={profileVisible}
+            />
+          ) : day.connect ? (
+            <Connect
+              connect={day.connect}
+              day={day}
+              onConnect={(input) => act(() => api.connect(scheduleId, input))}
+              round={day.round}
+            />
+          ) : (
+            <Ended
+              day={day}
+              ended={day.ended}
+              onWrong={(id) => act(() => api.markWrong(scheduleId, id))}
+            />
+          )}
+        </>
+      )}
       {day.phase === "notStarted" && (
         <T>운영자가 라운드를 시작하지 않은 채로 모임 시간이 끝났어요.</T>
       )}
       {day.phase === "ended" && (
         <>
           <T tone="h2">모임이 끝났어요</T>
-          <Button
-            label="매칭에서 고르기"
-            onPress={() =>
-              // The time makes each press a new request, also after the member changed the tab.
-              router.dismissTo({
-                params: { at: String(Date.now()), tab: "past" },
-                pathname: "/matching",
-              })
-            }
-          />
+          {day.hasRounds ? (
+            <T>결과는 준비 중이에요.</T>
+          ) : (
+            <Button
+              label="매칭에서 고르기"
+              onPress={() =>
+                // The time makes each press a new request, also after the member changed the tab.
+                router.dismissTo({
+                  params: { at: String(Date.now()), tab: "past" },
+                  pathname: "/matching",
+                })
+              }
+            />
+          )}
         </>
       )}
     </Screen>
@@ -139,7 +189,19 @@ function CheckIn({
       />
       <Button label="QR 코드 찍기" light onPress={() => setScanning(true)} />
       <Sheet onClose={() => setScanning(false)} open={scanning} title="QR 코드 찍기">
-        {scanning && <CodeScanner onCode={(value) => void send(value)} scheduleId={scheduleId} />}
+        {scanning && (
+          <CodeScanner
+            fallback="창을 닫고 숫자를 입력해도 체크인할 수 있어요."
+            hint="현장 화면의 QR 코드를 비춰 주세요."
+            read={(text) => {
+              const found = parseCheckInText(text);
+              if (!found) return "모임 체크인 코드가 아니에요.";
+              if (found.scheduleId !== scheduleId) return "다른 모임의 코드예요.";
+              void send(found.code);
+              return null;
+            }}
+          />
+        )}
       </Sheet>
     </>
   );

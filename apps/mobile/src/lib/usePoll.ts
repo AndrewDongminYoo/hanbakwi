@@ -1,56 +1,78 @@
-import { ApiError, elapsed, type Moment } from "@hanbakwi/domain";
+import {
+  answered,
+  ApiError,
+  closingConnection,
+  elapsed,
+  EMPTY_DAY,
+  failed,
+  paused,
+  profileLeft,
+  sinceSent,
+  type DayAnswer,
+  type DayFacts,
+  type DayState,
+  type Moment,
+} from "@hanbakwi/domain";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { errorMessage } from "./session";
 
 const POLL_MS = 5000;
 
-export interface Answer<T> {
-  data: T;
-  /** A countdown from here cannot be too long, also when the answer was slow. */
-  sentAt: Moment;
-  receivedAt: Moment;
-}
-
 const moment = (): Moment => ({ steady: performance.now(), wall: Date.now() });
+/** The server answered and refused. Everything else says nothing about the state. */
+export const isRefusal = (error: unknown): boolean =>
+  error instanceof ApiError && error.status >= 400 && error.status < 500;
 
 /**
  * Asks the server every 5 seconds while the screen is open, and earlier when
  * `next` says that something changes. `load` and `next` must be memoized.
  */
-export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | null) {
-  const [answer, setAnswer] = useState<Answer<T> | null>(null);
+export function usePoll<T extends DayFacts>(
+  load: () => Promise<T>,
+  next: (data: T) => number | null
+) {
+  const [state, setState] = useState<DayState<T>>(EMPTY_DAY);
   const [error, setError] = useState<string | null>(null);
-  const latest = useRef(0);
+  const [active, setActive] = useState(() => AppState.currentState !== "background");
 
-  const ask = useCallback(async (request: () => Promise<T>): Promise<T> => {
-    const id = ++latest.current;
+  const send = useCallback(async (request: () => Promise<T>): Promise<T> => {
     const sentAt = moment();
-    const data = await request();
-    if (id === latest.current) {
-      setAnswer({ data, receivedAt: moment(), sentAt });
+    try {
+      const data = await request();
+      setState((s) => answered(s, { data, receivedAt: moment(), sentAt }));
       setError(null);
+      return data;
+    } catch (e) {
+      if (!isRefusal(e)) setState((s) => failed(s, sentAt));
+      throw e;
     }
-    return data;
   }, []);
+
+  const ask = useCallback(async (): Promise<T | null> => {
+    try {
+      return await send(load);
+    } catch (e) {
+      // Signed out, or the order is gone: the old answer must not stay on the screen.
+      if (e instanceof ApiError && (e.status === 401 || e.status === 404))
+        setState((s) => ({ ...s, answer: null }));
+      setError(errorMessage(e));
+      return null;
+    }
+  }, [load, send]);
 
   useFocusEffect(
     useCallback(() => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let run = 0;
       const poll = async (own: number) => {
-        let wait = POLL_MS;
         const sentAt = moment();
-        try {
-          const change = next(await ask(load));
-          const passed = elapsed(sentAt, moment());
-          if (change !== null) wait = Math.min(POLL_MS, Math.max(0, change - passed) + 100);
-        } catch (e) {
-          // Signed out, or the order is gone: the old answer must not stay on the screen.
-          if (e instanceof ApiError && (e.status === 401 || e.status === 404)) setAnswer(null);
-          setError(errorMessage(e));
-        }
+        const data = await ask();
+        const change = data && next(data);
+        const passed = elapsed(sentAt, moment());
+        const wait =
+          change === null ? POLL_MS : Math.min(POLL_MS, Math.max(0, change - passed) + 100);
         if (own === run) timer = setTimeout(() => void poll(own), wait);
       };
       const stop = () => {
@@ -62,32 +84,53 @@ export function usePoll<T>(load: () => Promise<T>, next: (data: T) => number | n
         void poll(run);
       };
       start();
-      const subscription = AppState.addEventListener("change", (state) =>
-        state === "active" ? start() : stop()
-      );
+      const subscription = AppState.addEventListener("change", (status) => {
+        // An answer from before the pause must not show a profile again.
+        setState((s) => paused(s, moment()));
+        setActive(status === "active");
+        if (status === "active") start();
+        else stop();
+      });
       return () => {
         stop();
         subscription.remove();
       };
-    }, [ask, load, next])
+    }, [ask, next])
   );
-  /** Sends a change. Its answer is newer than every poll that was sent before it arrived. */
-  const act = useCallback(async (request: () => Promise<T>): Promise<void> => {
-    const sentAt = moment();
-    const data = await request();
-    latest.current += 1;
-    setAnswer({ data, receivedAt: moment(), sentAt });
-    setError(null);
-  }, []);
-  const reload = useCallback(
-    () => ask(load).then(undefined, (e: unknown) => setError(errorMessage(e))),
-    [ask, load]
+
+  /** Sends a change. When it is refused, the state here was old, so it asks for the new one first. */
+  const act = useCallback(
+    async (request: () => Promise<T>): Promise<void> => {
+      try {
+        await send(request);
+      } catch (e) {
+        const asked = ask();
+        if (isRefusal(e)) await asked;
+        throw e;
+      }
+    },
+    [ask, send]
   );
-  return { act, answer, error, reload };
+  /** Hides the profile of a connection before the server knows that it is over. */
+  const close = useCallback((id: string) => setState((s) => closingConnection(s, id)), []);
+  const reload = useCallback(() => void ask(), [ask]);
+  return { act, active, close, error, reload, state };
+}
+
+/** Whether the profile of the partner is visible. A timer hides it at the exact moment. */
+export function useProfileVisible(state: DayState<DayFacts>, active: boolean): boolean {
+  const [now, setNow] = useState(moment);
+  const visible = profileLeft(state, active, now) > 0;
+  useEffect(() => {
+    if (!visible) return;
+    const timer = setTimeout(() => setNow(moment()), profileLeft(state, active, moment()));
+    return () => clearTimeout(timer);
+  }, [active, now, state, visible]);
+  return visible;
 }
 
 /** Milliseconds left of a duration that the server sent, never below 0. */
-export function useLeft(answer: Answer<unknown> | null, ms: number | null): number {
+export function useLeft(answer: DayAnswer<DayFacts> | null, ms: number | null): number {
   const [now, setNow] = useState(moment);
   useEffect(() => {
     if (ms === null) return;
@@ -100,6 +143,5 @@ export function useLeft(answer: Answer<unknown> | null, ms: number | null): numb
     };
   }, [ms]);
   if (!answer || ms === null) return 0;
-  const { receivedAt, sentAt } = answer;
-  return Math.max(0, ms - Math.max(elapsed(sentAt, now), elapsed(sentAt, receivedAt)));
+  return Math.max(0, ms - sinceSent(answer, now));
 }

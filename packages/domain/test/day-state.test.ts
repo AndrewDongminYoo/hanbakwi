@@ -109,6 +109,9 @@ test("after the access is gone, an answer to an older request shows nothing", ()
   const late = answered(gone, answer(4000, { revision: 9 }, 6000));
   assert.equal(late.answer, null);
   assert.ok(left(answered(late, answer(7000)), 7000) > 0);
+  // The refusals can arrive in the wrong order too.
+  const twice = denied(gone, at(1000));
+  assert.equal(answered(twice, answer(4000, {}, 6000)).answer, null);
 });
 
 test("after a pause only an answer to a new request shows the profile", () => {

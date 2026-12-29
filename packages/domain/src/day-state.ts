@@ -72,7 +72,7 @@ export const denied = <T extends DayFacts>(state: DayState<T>, sentAt: Moment): 
   ...state,
   answer: null,
   closing: null,
-  deniedAt: sentAt,
+  deniedAt: state.deniedAt && later(state.deniedAt, sentAt) ? state.deniedAt : sentAt,
 });
 
 export const closingConnection = <T extends DayFacts>(

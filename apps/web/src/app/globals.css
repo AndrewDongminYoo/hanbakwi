@@ -950,3 +950,27 @@ form .row .button {
     transition: background-color 150ms;
   }
 }
+
+.venue {
+  align-items: start;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+.venue .qr svg {
+  display: block;
+  height: auto;
+  margin: 0 auto;
+  max-width: 420px;
+  width: 100%;
+}
+.venue .code {
+  font-size: 48px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.box + h2 {
+  margin-top: 28px;
+}

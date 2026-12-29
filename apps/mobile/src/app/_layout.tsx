@@ -26,6 +26,7 @@ export default function Layout() {
           options={{ presentation: "modal", title: "신청하기" }}
         />
         <Stack.Screen name="bookmarks" options={{ title: "찜한 모임" }} />
+        <Stack.Screen name="day/[scheduleId]" options={{ title: "모임 화면" }} />
         <Stack.Screen name="faq" options={{ title: "자주 묻는 질문" }} />
         <Stack.Screen name="login" options={{ presentation: "modal", title: "로그인" }} />
         <Stack.Screen name="meetup/[id]" options={{ title: "" }} />

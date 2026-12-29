@@ -46,6 +46,18 @@ It needs its own password, because anybody can sign in as a member.
 Put `ADMIN_PASSWORD`, with at least 16 characters, in `apps/web/.env.local`.
 Without it, the page and its API answer 404.
 
+`/admin` also lists the meetups of today, from 30 minutes before the start until the end.
+The venue screen of a meetup shows the check-in code, and its button starts the first round.
+After that, the clock of the server moves to the next round every 10 minutes.
+
+A member who paid but did not check in gets a no-show record after the end.
+A meetup with rounds that nobody started gives no records.
+The evening program has no rounds and no such exception, so show its code at every meetup.
+Without `ADMIN_PASSWORD` nobody can check in.
+
+To try it, apply to "홍대 바로 시작 클래식" with a man and a woman.
+It starts 30 minutes after the data was created, with four sample people whom the start checks in.
+
 An old database stops the server with a message that names `reset-data`.
 
 ### Push notifications
@@ -79,13 +91,14 @@ pnpm build
 | Early bird      | Ends exactly 4 days before the start.                                                                                       |
 | Confirmation    | 20:00 on the day before, with at least 6 people of each gender. Otherwise cancelled with a full refund.                     |
 | Same-day cancel | First a warning, then 14 days. Within 4 hours of the start: 14 days, then 30.                                               |
-| No-show, late   | 30 days, then 90. Late: 7, 14 and 21 days from the third time, permanent from the sixth. Rules only, no check-in screen.    |
+| No-show, late   | 30 days, then 90. Late: 7, 14 and 21 days from the third time, permanent from the sixth. No cancel after check-in.          |
 | Waitlist        | Everybody waiting is told together. The first to pay gets the seat.                                                         |
 | Offer           | 5 to 50% of the list price for one meetup, until 20:00 on the day before. The lower of this and the current price applies.  |
 | Advertising     | Only with consent, and never from 21:00 to 08:00.                                                                           |
 | Attendee list   | Birth-year band and job group only, for members, refreshed daily at 20:00.                                                  |
 | Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back. |
 | Profile         | App only. Introduction up to 300 characters, ideal type up to 100. Nobody else can read it yet.                             |
+| Check-in        | App only, from 30 minutes before the start. The code changes every 30 seconds, and 5 wrong codes block for 5 minutes.       |
 | Matching        | App only. Contacts are shown only when two people picked each other.                                                        |
 
 These values were chosen for the demo: at most 3 picks, a 24-hour pick window, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.

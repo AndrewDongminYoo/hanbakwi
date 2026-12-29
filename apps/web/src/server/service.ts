@@ -20,6 +20,7 @@ import {
   kstDayNumber,
   LOW_SEATS,
   MAX_PICKS,
+  meetupEnd,
   mutualMatches,
   pickPhase,
   priceAt,
@@ -59,6 +60,7 @@ import {
   type WaitlistItem,
 } from "@hanbakwi/domain";
 import { hash, type User } from "./auth.ts";
+import { hasCheckedIn, loadDay, settleArrivals } from "./check-in.ts";
 import { transaction, type Db } from "./db.ts";
 
 type Param = number | string | null;
@@ -243,6 +245,11 @@ const bookmarkedIds = (db: Db, user: User | null) =>
 
 /** Confirms or cancels every meetup whose deadline has passed. Runs before each request. */
 export function settle(db: Db, now: number): void {
+  settleStates(db, now);
+  settleArrivals(db, now);
+}
+
+function settleStates(db: Db, now: number): void {
   const due = () =>
     all<ScheduleRow>(
       db,
@@ -586,9 +593,12 @@ interface OrderRow {
   schedule_state: ScheduleState;
   venue: string;
   coupon_revoked: number;
+  checked_in: number;
+  started_at: number | null;
 }
 
-const ORDER_SQL = `SELECT o.*, EXISTS (SELECT 1 FROM coupons c WHERE c.order_id = o.id AND c.revoked = 1) AS coupon_revoked, s.meetup_id, s.starts_at, s.state AS schedule_state, s.venue, m.title, m.region_id
+const ORDER_SQL = `SELECT o.*, EXISTS (SELECT 1 FROM coupons c WHERE c.order_id = o.id AND c.revoked = 1) AS coupon_revoked,
+  EXISTS (SELECT 1 FROM check_ins k WHERE k.schedule_id = o.schedule_id AND k.user_id = o.user_id) AS checked_in, s.started_at, s.meetup_id, s.starts_at, s.state AS schedule_state, s.venue, m.title, m.region_id
   FROM orders o JOIN schedules s ON s.id = o.schedule_id JOIN meetups m ON m.id = s.meetup_id`;
 
 const paymentOf = (o: OrderRow): Payment => ({
@@ -612,7 +622,7 @@ const hasActiveOrder = (db: Db, user: User, scheduleId: string) =>
   ) !== undefined;
 
 function toOrderView(o: OrderRow, penalties: readonly Penalty[], now: number): OrderView {
-  const active = o.status === "paid" && o.starts_at > now;
+  const active = o.status === "paid" && o.starts_at > now && !o.checked_in;
   return {
     cancel: active ? refundOf(o, refundPercent(o.starts_at, now)) : null,
     cancelWarning: active ? cancelWarning(cancelPenalty(o.starts_at, now), penalties) : null,
@@ -682,6 +692,9 @@ export function createOrder(
       penalties: loadPenalties(db, user.id),
     });
     if (reason) throw new ApiError(409, reason, BLOCK_MESSAGES[reason]);
+    // The number of rounds is fixed at the start, so a request that waited must not add a person.
+    if (loadDay(db, s.id).startedAt !== null)
+      throw new ApiError(409, "started", BLOCK_MESSAGES.started);
     const payment = quote(db, user, input, now);
     // The price may change while the sheet is open, for example when the early bird ends.
     if (payment.cash !== input.expectedCash)
@@ -772,7 +785,10 @@ function refund(db: Db, orderId: string, status: OrderStatus, percent: number, n
 
 function requireActive(o: OrderRow, now: number): void {
   if (o.status !== "paid") throw new ApiError(409, "notActive", "이미 처리된 신청이에요.");
-  if (o.starts_at <= now) throw new ApiError(409, "started", BLOCK_MESSAGES.started);
+  // A request that waited for the database can be older than the start of the rounds.
+  if (o.starts_at <= now || o.started_at !== null)
+    throw new ApiError(409, "started", BLOCK_MESSAGES.started);
+  if (o.checked_in) throw new ApiError(409, "checkedIn", "체크인한 뒤에는 취소할 수 없어요.");
 }
 
 /** Waiting members are told together. The first one to pay gets the seat. */
@@ -863,7 +879,10 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
   if (!hasActiveOrder(db, user, scheduleId)) throw notFound("모임을");
   const s = loadSchedule(db, scheduleId, now);
   const meetup = loadMeetup(db, s.meetupId);
-  const endsAt = s.startsAt + meetup.durationMinutes * 60_000;
+  const day = loadDay(db, scheduleId);
+  const endsAt = meetupEnd(day);
+  const started = day.startedAt !== null;
+  const absent = started && !hasCheckedIn(db, scheduleId, user.id);
   const phase = pickPhase(endsAt, now);
   const submitted =
     one(
@@ -874,15 +893,25 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
     ) !== undefined;
   // Everyone is hidden until the meetup ends.
   const people =
-    phase === "upcoming"
+    phase === "upcoming" || absent
       ? []
-      : all<{ birthYear: number; id: string; jobGroup: string; name: string; phone: string }>(
+      : all<{
+          birthYear: number;
+          id: string;
+          jobGroup: string;
+          name: string;
+          number: number | null;
+          phone: string;
+        }>(
           db,
-          `SELECT u.id, u.name, u.phone, u.birth_year AS birthYear, u.job_group AS jobGroup FROM orders o JOIN users u ON u.id = o.user_id
-     WHERE o.schedule_id = ? AND o.status = 'paid' AND u.gender != ? ORDER BY o.rowid`,
+          `SELECT u.id, u.name, u.phone, u.birth_year AS birthYear, u.job_group AS jobGroup, c.number
+          FROM orders o JOIN users u ON u.id = o.user_id
+          LEFT JOIN check_ins c ON c.schedule_id = o.schedule_id AND c.user_id = o.user_id
+          WHERE o.schedule_id = ? AND o.status = 'paid' AND u.gender != ? ORDER BY c.number IS NULL, c.number, o.rowid`,
           scheduleId,
           user.gender
-        );
+          // After rounds, the list has the people and the numbers of the venue.
+        ).filter((p) => !started || p.number !== null);
   const picks = all<Pick>(
     db,
     'SELECT from_user AS "from", to_user AS "to" FROM picks WHERE schedule_id = ?',
@@ -890,6 +919,7 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
   );
   const matched = submitted ? mutualMatches(picks, user.id) : [];
   return {
+    dayOpen: s.state === "confirmed" && now >= s.startsAt - DAY && now < endsAt,
     endsAt,
     people: people.map((p, i) => ({
       birthBand: birthBand(p.birthYear),
@@ -897,6 +927,7 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
       id: p.id,
       jobGroup: p.jobGroup,
       picked: picks.some((k) => k.from === user.id && k.to === p.id),
+      // The numbers of the venue have no gap, so this is the same number for everybody who has one.
       seat: i + 1,
     })),
     phase,

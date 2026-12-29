@@ -13,6 +13,7 @@ pangyo
 Pressable
 Pretendard
 pretendardvariable
+randomblob
 samseong
 seongsu
 waitlist

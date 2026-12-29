@@ -316,7 +316,7 @@ test("browsers get an HttpOnly cookie and never see the token", async () => {
         method: "POST",
       }),
       db,
-      START
+      () => START
     );
   const { demoCode } = (await (await post("/auth/request", { phone: "01099998888" })).json()) as {
     demoCode: string;

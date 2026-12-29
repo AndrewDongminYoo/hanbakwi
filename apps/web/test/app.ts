@@ -39,10 +39,15 @@ export function app() {
       headers,
       method,
     });
-    const response = await handle(request, db, clock.now, async (messages) => {
-      push.sent.push(...messages);
-      return messages.map((m) => push.answer(m));
-    });
+    const response = await handle(
+      request,
+      db,
+      () => clock.now,
+      async (messages) => {
+        push.sent.push(...messages);
+        return messages.map((m) => push.answer(m));
+      }
+    );
     return {
       data: (await response.json()) as T,
       headers: response.headers,

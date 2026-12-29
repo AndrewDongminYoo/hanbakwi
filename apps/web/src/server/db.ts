@@ -6,7 +6,7 @@ import { seed } from "./seed.ts";
 export type Db = DatabaseSync;
 
 /** The schema has no migrations. Raise this number with every change to it. */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const SCHEMA = `
 CREATE TABLE users (
@@ -29,7 +29,9 @@ CREATE TABLE schedules (
   list_male INTEGER NOT NULL, list_female INTEGER NOT NULL,
   sale_male INTEGER, sale_female INTEGER, early_male INTEGER, early_female INTEGER,
   cap_male INTEGER NOT NULL, cap_female INTEGER NOT NULL,
-  born_male_from INTEGER, born_male_to INTEGER, born_female_from INTEGER, born_female_to INTEGER
+  born_male_from INTEGER, born_male_to INTEGER, born_female_from INTEGER, born_female_to INTEGER,
+  check_in_secret TEXT NOT NULL DEFAULT (lower(hex(randomblob(32)))),
+  started_at INTEGER, rounds INTEGER, arrivals_settled INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX schedules_start ON schedules (starts_at);
 CREATE TABLE orders (
@@ -56,6 +58,13 @@ CREATE TABLE push_tokens (
 );
 CREATE TABLE admin_sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
 CREATE TABLE admin_failures (at INTEGER NOT NULL);
+CREATE TABLE check_ins (
+  schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id),
+  gender TEXT NOT NULL, at INTEGER NOT NULL, number INTEGER,
+  PRIMARY KEY (schedule_id, user_id), UNIQUE (schedule_id, gender, number)
+);
+CREATE TABLE check_in_failures (schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id), at INTEGER NOT NULL);
+CREATE INDEX check_in_failures_member ON check_in_failures (schedule_id, user_id, at);
 CREATE TABLE picks (schedule_id TEXT NOT NULL REFERENCES schedules(id), from_user TEXT NOT NULL REFERENCES users(id), to_user TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (schedule_id, from_user, to_user));
 CREATE TABLE pick_submissions (schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (schedule_id, user_id));
 CREATE TABLE reviews (id TEXT PRIMARY KEY, meetup_id TEXT NOT NULL REFERENCES meetups(id), author TEXT NOT NULL, rating INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);

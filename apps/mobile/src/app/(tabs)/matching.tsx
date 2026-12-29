@@ -1,5 +1,6 @@
 import { formatDateTime, MAX_PICKS, PICK_WINDOW, type MatchSession } from "@hanbakwi/domain";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { SignInGate } from "@/components/SignInGate";
 import { Box, Button, Chip, colors, Screen, Sheet, Status, styles, T } from "@/components/ui";
@@ -33,12 +34,34 @@ export default function Matching() {
 
 function Sessions() {
   const [tab, setTab] = useState<Tab>("past");
+  const wanted = useLocalSearchParams<{ at?: string; tab?: string }>();
+  useEffect(() => {
+    if (wanted.tab === "past") setTab("past");
+  }, [wanted.at, wanted.tab]);
   const { data, error, onRefresh, refreshing, reload, setData } = useLoad(api.matches);
+  const router = useRouter();
   const now = Date.now();
+  const today = data?.filter((s) => s.dayOpen) ?? [];
   const sessions = data?.filter((s) => tabOf(s, now) === tab) ?? [];
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} top>
       <T tone="h1">매칭</T>
+      {today.map((s) => (
+        <Box key={s.scheduleId}>
+          <T tone="accent">곧 만나요</T>
+          <T tone="h2">{s.title}</T>
+          <T tone="muted">{formatDateTime(s.startsAt)}</T>
+          <Button
+            label="모임 화면 열기"
+            onPress={() =>
+              router.push({
+                params: { scheduleId: s.scheduleId },
+                pathname: "/day/[scheduleId]",
+              })
+            }
+          />
+        </Box>
+      ))}
       <View style={styles.wrap}>
         {TABS.map(([id, label]) => (
           <Chip key={id} label={label} on={tab === id} onPress={() => setTab(id)} />
@@ -80,7 +103,7 @@ function Picks({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const matched = s.people.filter((p) => p.contact);
-  const canPick = s.phase === "open" && !s.submitted;
+  const canPick = s.phase === "open" && !s.submitted && s.people.length > 0;
 
   async function submit() {
     setBusy(true);
@@ -119,7 +142,11 @@ function Picks({
           고른 경우에만 이름과 연락처가 공개돼요.
         </T>
       )}
-      {!canPick && !s.submitted && <T tone="muted">선택 기간이 끝났어요.</T>}
+      {!canPick && !s.submitted && (
+        <T tone="muted">
+          {s.phase === "open" ? "체크인한 분만 상대를 고를 수 있어요." : "선택 기간이 끝났어요."}
+        </T>
+      )}
       {s.people.map((p) => {
         const on = canPick ? chosen.includes(p.id) : p.picked;
         return (

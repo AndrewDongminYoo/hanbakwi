@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { afterEach, mock, test } from "node:test";
+import { ApiError, createClient } from "../src/index.ts";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  mock.timers.reset();
+});
+
+const aborted = (signal: AbortSignal | null | undefined) =>
+  new Promise<never>((_, reject) => {
+    signal?.addEventListener("abort", () => reject(new Error("aborted")));
+  });
+
+test("a request of the meetup day fails when the network is silent", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const client = createClient({ baseUrl: "http://test" });
+  const body = (signal: AbortSignal | null | undefined) =>
+    ({ json: () => aborted(signal), ok: true, status: 200 }) as unknown as Response;
+  for (const answer of [
+    (init?: RequestInit) => aborted(init?.signal),
+    async (init?: RequestInit) => body(init?.signal),
+  ]) {
+    globalThis.fetch = (_, init) => answer(init);
+    for (const request of [
+      () => client.day("s"),
+      () => client.checkIn("s", "123456"),
+      () => client.venue("s"),
+      () => client.startRounds("s"),
+    ]) {
+      const result = request().then(
+        () => null,
+        (e: unknown) => e
+      );
+      await new Promise((resolve) => setImmediate(resolve));
+      mock.timers.tick(8000);
+      const error = await result;
+      assert.ok(error instanceof ApiError);
+      assert.equal(error.code, "network");
+    }
+  }
+});
+
+test("an answer without a readable body is a network error, but null is a valid answer", async () => {
+  const client = createClient({ baseUrl: "http://test" });
+  const answer = (body: string, status = 200) => {
+    globalThis.fetch = async () => new Response(body, { status });
+  };
+  const code = (request: Promise<unknown>) =>
+    request.then(
+      () => null,
+      (e: unknown) => (e instanceof ApiError ? e.code : e)
+    );
+  answer("<html>");
+  assert.equal(await code(client.venue("s")), "network");
+  answer("");
+  assert.equal(await code(client.day("s")), "network");
+  answer("<html>", 502);
+  assert.equal(await code(client.day("s")), "unknown");
+  answer("null");
+  assert.equal(await client.me(), null);
+});

@@ -65,3 +65,16 @@ export function formatDate(at: number): string {
 export function formatWon(amount: number): string {
   return `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}원`;
 }
+
+/** A moment on two clocks of the same device. */
+export interface Moment {
+  /** Nobody can change it, but it can stop while the device sleeps. */
+  steady: number;
+  /** It runs during a sleep, but somebody can change it. */
+  wall: number;
+}
+
+/** The longer of the two times, so that a countdown is never too long. The next answer corrects it. */
+export function elapsed(from: Moment, to: Moment): number {
+  return Math.max(0, to.steady - from.steady, to.wall - from.wall);
+}

@@ -12,6 +12,7 @@ import Link from "next/link";
 import { AdminLogin, AdminLogout } from "@/components/AdminLogin";
 import { listAtRisk } from "@/server/offers";
 import { adminContext } from "@/server/session";
+import { listVenues } from "@/server/venue";
 
 export const metadata: Metadata = { robots: { index: false }, title: "운영" };
 
@@ -42,9 +43,26 @@ export default async function Page() {
   const { db, now, signedIn } = await adminContext();
   if (!signedIn) return <AdminLogin />;
   const schedules = listAtRisk(db, now);
+  const venues = listVenues(db, now);
   return (
     <>
-      <h1>인원이 부족한 모임</h1>
+      <h1>운영</h1>
+      <h2>오늘의 모임</h2>
+      <p className="muted">
+        시작 30분 전부터 끝날 때까지 보여요. 현장 화면에서 체크인 코드를 띄우고 첫 라운드를
+        시작해요.
+      </p>
+      {venues.length === 0 && <p className="box">지금 체크인할 수 있는 모임이 없어요.</p>}
+      {venues.map((v) => (
+        <p className="box" key={v.scheduleId}>
+          <strong className="block">{v.title}</strong>
+          {formatDateTime(v.startsAt)}{" "}
+          <Link className="button light" href={`/admin/venue/${v.scheduleId}`}>
+            현장 화면 열기
+          </Link>
+        </p>
+      ))}
+      <h2>인원이 부족한 모임</h2>
       <p className="muted">
         3~5일 뒤에 열리는 모임 중 남녀 어느 한쪽이 {MIN_PER_GENDER}명보다 적은 모임이에요. 할인을
         보낸 모임은 확정될 때까지 남아 있어요.

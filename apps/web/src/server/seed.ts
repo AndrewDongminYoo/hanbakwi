@@ -1,4 +1,5 @@
 import {
+  CHECK_IN_OPENS_MS,
   DAY,
   HOUR,
   JOB_GROUPS,
@@ -309,6 +310,7 @@ export function seed(db: Db, now: number): void {
     });
   });
   addPastSchedule(db, today, now);
+  addReadySchedule(db, now);
   const addReview = db.prepare("INSERT INTO reviews VALUES (?, ?, ?, ?, ?, ?)");
   REVIEWS.forEach(([mi, author, rating, text], i) => {
     addReview.run(
@@ -334,6 +336,26 @@ function addPastSchedule(db: Db, today: number, now: number): void {
     for (let i = 0; i < PEOPLE_PER_GENDER; i += 1)
       if (i % 3 !== 2) consent.run(now - 30 * DAY, personId(gender, i));
   }
+}
+
+/**
+ * A small meetup that starts in 30 minutes, so that the day of a meetup can be
+ * tried at once. It is confirmed directly, because it has fewer than 6 people.
+ */
+function addReadySchedule(db: Db, now: number): void {
+  const text = ABOUT.classic;
+  db.prepare("INSERT INTO meetups VALUES ('m19', 'classic', 'hongdae', ?, ?, ?, ?, ?)").run(
+    "홍대 바로 시작 클래식",
+    text.summary,
+    JSON.stringify(text.about),
+    text.includes,
+    text.minutes
+  );
+  db.prepare(
+    `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female)
+    VALUES ('ready', 'm19', ?, 'confirmed', '홍대 바로 시작 클래식 샘플 장소', 29000, 19000, ?, ?)`
+  ).run(now + CHECK_IN_OPENS_MS, CAPACITY, CAPACITY);
+  for (const gender of ["male", "female"] as const) fillSeats(db, "ready", gender, 2, 20, now);
 }
 
 function fillSeats(
@@ -364,8 +386,8 @@ function fillSeats(
 export function addDemoSession(db: Db, user: { gender: Gender; id: string }, now: number): void {
   const scheduleId = `demo-${user.id}`;
   db.prepare(
-    `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female)
-    VALUES (?, 'm01', ?, 'confirmed', '성수 샘플 장소', 0, 0, ?, ?)`
+    `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female, arrivals_settled)
+    VALUES (?, 'm01', ?, 'confirmed', '성수 샘플 장소', 0, 0, ?, ?, 1)`
   ).run(scheduleId, now - 3 * HOUR, CAPACITY, CAPACITY);
   const other: Gender = user.gender === "male" ? "female" : "male";
   fillSeats(db, scheduleId, other, 6, 0, now);

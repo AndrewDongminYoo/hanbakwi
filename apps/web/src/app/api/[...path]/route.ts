@@ -15,7 +15,7 @@ function withCors(request: Request, response: Response): Response {
 }
 
 async function route(request: Request): Promise<Response> {
-  return withCors(request, await handle(request, getDb(), Date.now()));
+  return withCors(request, await handle(request, getDb(), Date.now));
 }
 
 export { route as DELETE, route as GET, route as POST, route as PUT };

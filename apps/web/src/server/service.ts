@@ -20,6 +20,7 @@ import {
   kstDayNumber,
   LOW_SEATS,
   MAX_PICKS,
+  meetupEnd,
   mutualMatches,
   pickPhase,
   priceAt,
@@ -59,6 +60,7 @@ import {
   type WaitlistItem,
 } from "@hanbakwi/domain";
 import { hash, type User } from "./auth.ts";
+import { loadDay, settleArrivals } from "./check-in.ts";
 import { transaction, type Db } from "./db.ts";
 
 type Param = number | string | null;
@@ -243,6 +245,11 @@ const bookmarkedIds = (db: Db, user: User | null) =>
 
 /** Confirms or cancels every meetup whose deadline has passed. Runs before each request. */
 export function settle(db: Db, now: number): void {
+  settleStates(db, now);
+  settleArrivals(db, now);
+}
+
+function settleStates(db: Db, now: number): void {
   const due = () =>
     all<ScheduleRow>(
       db,
@@ -586,9 +593,11 @@ interface OrderRow {
   schedule_state: ScheduleState;
   venue: string;
   coupon_revoked: number;
+  checked_in: number;
 }
 
-const ORDER_SQL = `SELECT o.*, EXISTS (SELECT 1 FROM coupons c WHERE c.order_id = o.id AND c.revoked = 1) AS coupon_revoked, s.meetup_id, s.starts_at, s.state AS schedule_state, s.venue, m.title, m.region_id
+const ORDER_SQL = `SELECT o.*, EXISTS (SELECT 1 FROM coupons c WHERE c.order_id = o.id AND c.revoked = 1) AS coupon_revoked,
+  EXISTS (SELECT 1 FROM check_ins k WHERE k.schedule_id = o.schedule_id AND k.user_id = o.user_id) AS checked_in, s.meetup_id, s.starts_at, s.state AS schedule_state, s.venue, m.title, m.region_id
   FROM orders o JOIN schedules s ON s.id = o.schedule_id JOIN meetups m ON m.id = s.meetup_id`;
 
 const paymentOf = (o: OrderRow): Payment => ({
@@ -612,7 +621,7 @@ const hasActiveOrder = (db: Db, user: User, scheduleId: string) =>
   ) !== undefined;
 
 function toOrderView(o: OrderRow, penalties: readonly Penalty[], now: number): OrderView {
-  const active = o.status === "paid" && o.starts_at > now;
+  const active = o.status === "paid" && o.starts_at > now && !o.checked_in;
   return {
     cancel: active ? refundOf(o, refundPercent(o.starts_at, now)) : null,
     cancelWarning: active ? cancelWarning(cancelPenalty(o.starts_at, now), penalties) : null,
@@ -773,6 +782,7 @@ function refund(db: Db, orderId: string, status: OrderStatus, percent: number, n
 function requireActive(o: OrderRow, now: number): void {
   if (o.status !== "paid") throw new ApiError(409, "notActive", "이미 처리된 신청이에요.");
   if (o.starts_at <= now) throw new ApiError(409, "started", BLOCK_MESSAGES.started);
+  if (o.checked_in) throw new ApiError(409, "checkedIn", "체크인한 뒤에는 취소할 수 없어요.");
 }
 
 /** Waiting members are told together. The first one to pay gets the seat. */
@@ -863,7 +873,7 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
   if (!hasActiveOrder(db, user, scheduleId)) throw notFound("모임을");
   const s = loadSchedule(db, scheduleId, now);
   const meetup = loadMeetup(db, s.meetupId);
-  const endsAt = s.startsAt + meetup.durationMinutes * 60_000;
+  const endsAt = meetupEnd(loadDay(db, scheduleId));
   const phase = pickPhase(endsAt, now);
   const submitted =
     one(

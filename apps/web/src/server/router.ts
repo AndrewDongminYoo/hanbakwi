@@ -22,15 +22,19 @@ import {
   verifyCode,
   type User,
 } from "./auth.ts";
+import { checkIn, dayView } from "./check-in.ts";
 import type { Db } from "./db.ts";
 import { sendOffers } from "./offers.ts";
 import { loadProfile, profileCard, saveProfile } from "./profiles.ts";
 import { createSendPush, type SendPush } from "./push.ts";
 import * as service from "./service.ts";
+import { startRounds, venueView } from "./venue.ts";
 
 interface Context {
   adminToken: string | null;
   body: Record<string, unknown>;
+  /** For a change that must read the time inside its transaction. */
+  clock: () => number;
   db: Db;
   now: number;
   params: string[];
@@ -107,7 +111,13 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     /^\/waitlist\/([\w-]+)$/,
     (c) => (service.setWaitlist(c.db, member(c), id(c), false, c.now), done),
   ],
+  [
+    "GET",
+    /^\/admin\/venues\/([\w-]+)$/,
+    (c) => (requireOperator(c), venueView(c.db, id(c), c.now)),
+  ],
   ["GET", /^\/bookmarks$/, (c) => service.listBookmarks(c.db, member(c), c.now)],
+  ["GET", /^\/days\/([\w-]+)$/, (c) => dayView(c.db, member(c), id(c), c.now)],
   ["GET", /^\/home$/, (c) => service.home(c.db, c.user, c.now)],
   ["GET", /^\/matches$/, (c) => service.listMatches(c.db, member(c), c.now)],
   ["GET", /^\/me$/, (c) => (c.user ? service.me(c.db, c.user, c.now) : null)],
@@ -153,6 +163,11 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
       );
     },
   ],
+  [
+    "POST",
+    /^\/admin\/venues\/([\w-]+)\/start$/,
+    (c) => (requireOperator(c), startRounds(c.db, id(c), c.clock)),
+  ],
   ["POST", /^\/auth\/logout$/, (c) => (logout(c.db, c.token), done)],
   ["POST", /^\/auth\/request$/, (c) => requestCode(c.db, text(c.body.phone), c.now)],
   [
@@ -164,6 +179,11 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
         { code: text(c.body.code), identity: identity(c.body.identity), phone: text(c.body.phone) },
         c.now
       ),
+  ],
+  [
+    "POST",
+    /^\/days\/([\w-]+)\/check-in$/,
+    (c) => checkIn(c.db, member(c), id(c), text(c.body.code), c.clock),
   ],
   [
     "POST",
@@ -255,7 +275,7 @@ const sendWithExpo = createSendPush(fetch);
 export async function handle(
   request: Request,
   db: Db,
-  now: number,
+  clock: () => number,
   sendPush: SendPush = sendWithExpo
 ): Promise<Response> {
   const url = new URL(request.url);
@@ -275,11 +295,14 @@ export async function handle(
         if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw bad();
         body = parsed as Record<string, unknown>;
       }
+      // After the body, because a slow body must not pass a time limit.
+      const now = clock();
       service.settle(db, now);
       const token = readToken(request);
       const context: Context = {
         adminToken: readCookie(request, ADMIN_COOKIE),
         body,
+        clock,
         db,
         now,
         params: match.slice(1),

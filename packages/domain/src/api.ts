@@ -197,6 +197,59 @@ export interface IdentityInput {
   jobGroup: string;
 }
 
+export interface DayRound {
+  current: number;
+  total: number;
+  remainingMs: number;
+  /** Null for a person who joins in a later round. */
+  table: number | null;
+  /** Null in a rest: that number does not exist or has not arrived. */
+  partner: number | null;
+  nextTable: number | null;
+}
+
+/** The day of a meetup for one member. */
+export interface DayView {
+  scheduleId: string;
+  title: string;
+  venue: string | null;
+  startsAt: number;
+  opensAt: number;
+  endsAt: number;
+  hasRounds: boolean;
+  phase: "checkIn" | "early" | "ended" | "notStarted" | "round" | "waiting";
+  gender: Gender;
+  checkedInAt: number | null;
+  late: boolean;
+  /** Null before the check-in, and in a program without rounds. */
+  number: number | null;
+  firstRound: number | null;
+  round: DayRound | null;
+}
+
+export interface VenueItem {
+  scheduleId: string;
+  startsAt: number;
+  title: string;
+}
+
+/** What the operator shows at the venue. Guests can see it. */
+export interface VenueView extends VenueItem {
+  endsAt: number;
+  ended: boolean;
+  hasRounds: boolean;
+  /** Null while the check-in is closed. */
+  code: string | null;
+  codeEndsInMs: number;
+  present: PerGender<number>;
+  paid: PerGender<number>;
+  canStart: boolean;
+  startedAt: number | null;
+  /** What a start at this moment gives. Null after the start and in a program without rounds. */
+  plan: { endsAt: number; rounds: number } | null;
+  round: { current: number; remainingMs: number; total: number } | null;
+}
+
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
@@ -251,6 +304,8 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
       call<OrderView>("POST", `/orders/${id}/cancel`, expected),
     changeOrder: (id: string, expected: { credit: number }) =>
       call<OrderView>("POST", `/orders/${id}/change`, expected),
+    checkIn: (scheduleId: string, code: string) =>
+      call<DayView>("POST", `/days/${scheduleId}/check-in`, { code }),
     createOrder: (input: {
       scheduleId: string;
       couponId: string | null;
@@ -258,6 +313,7 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
       consents: string[];
       expectedCash: number;
     }) => call<OrderView>("POST", "/orders", input),
+    day: (scheduleId: string) => call<DayView>("GET", `/days/${scheduleId}`),
     home: () => call<Home>("GET", "/home"),
     logout: () => call<Ok>("POST", "/auth/logout", {}),
     matches: () => call<MatchSession[]>("GET", "/matches"),
@@ -277,8 +333,11 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     saveProfile: (input: Profile) => call<Profile>("POST", "/profile", input),
     sendOffers: (input: OfferInput) => call<OfferResult>("POST", "/admin/offers", input),
     setAdConsent: (on: boolean) => call<Ok>(on ? "PUT" : "DELETE", "/ad-consent"),
+    startRounds: (scheduleId: string) =>
+      call<VenueView>("POST", `/admin/venues/${scheduleId}/start`, {}),
     submitPicks: (scheduleId: string, ids: string[]) =>
       call<MatchSession>("POST", `/matches/${scheduleId}/picks`, { ids }),
+    venue: (scheduleId: string) => call<VenueView>("GET", `/admin/venues/${scheduleId}`),
     verify: (phone: string, code: string, identity?: IdentityInput) =>
       call<{ needsSignup: boolean; token: string | null }>("POST", "/auth/verify", {
         code,

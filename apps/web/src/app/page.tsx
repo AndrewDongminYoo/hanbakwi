@@ -60,8 +60,8 @@ export default async function Page() {
             <p>남녀 각각 6명이 모이지 않으면 전액 돌려드려요.</p>
           </li>
           <li>
-            <strong>서로 고르면 이어져요</strong>
-            <p>모임이 끝나고 앱에서 최대 3명을 골라요. 서로 고른 경우에만 연락처가 공개돼요.</p>
+            <strong>연결하면 서로를 알 수 있어요</strong>
+            <p>앱으로 체크인하고 상대와 연결하면, 이야기하는 동안 서로의 프로필을 볼 수 있어요.</p>
           </li>
         </ol>
       </section>

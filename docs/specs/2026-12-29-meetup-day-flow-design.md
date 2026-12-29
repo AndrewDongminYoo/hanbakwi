@@ -253,6 +253,10 @@ While connected, either person can press "다른 분이에요".
 This marks the connection as wrong for both: the profile disappears as after an early end, no choice form appears, and nothing is asked.
 Both can connect again at once, also to each other, with a new scan or a new number.
 
+Changed on 2026-12-30: until the round ends, either person can also mark a connection as wrong that somebody ended early.
+Without this, a person whose number was typed by mistake could not connect to anybody else in that round.
+The two people cannot connect to each other again in that round, so the mark never reopens the profile of a person who ended the conversation.
+
 If nobody noticed before the connection ended, the form has the answer "만난 적 없는 분이에요".
 It closes the form of that person as "not chosen".
 The impressions that the other person gave for this connection are then never released, and the other person is not told.

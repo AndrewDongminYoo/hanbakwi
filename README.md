@@ -37,7 +37,7 @@ Never set it on a public server.
 
 Sample dates are relative to the first start.
 To create them again, stop the server and run `pnpm --filter @hanbakwi/web reset-data`.
-Each new member gets one meetup that has just ended, so that matching can be tried at once.
+Each new member gets one evening meetup that has just ended, so that picks and contacts can be tried at once.
 
 ### Operator page
 
@@ -57,6 +57,10 @@ Without `ADMIN_PASSWORD` nobody can check in.
 
 To try it, apply to "홍대 바로 시작 클래식" with a man and a woman.
 It starts 30 minutes after the data was created, with four sample people whom the start checks in.
+During a round, scan the personal QR code of the other person or type their number.
+Both then see the profile of the other until the round ends, somebody ends the conversation, or somebody marks the number as wrong.
+One tester can type the number of a sample person.
+Meetups with rounds have no result yet.
 
 An old database stops the server with a message that names `reset-data`.
 
@@ -97,8 +101,8 @@ pnpm build
 | Advertising     | Only with consent, and never from 21:00 to 08:00.                                                                           |
 | Attendee list   | Birth-year band and job group only, for members, refreshed daily at 20:00.                                                  |
 | Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back. |
-| Profile         | App only. Introduction up to 300 characters, ideal type up to 100. Nobody else can read it yet.                             |
+| Profile         | App only. Introduction up to 300 characters, ideal type up to 100. Visible only to a person who is connected now.           |
 | Check-in        | App only, from 30 minutes before the start. The code changes every 30 seconds, and 5 wrong codes block for 5 minutes.       |
-| Matching        | App only. Contacts are shown only when two people picked each other.                                                        |
+| Matching        | App only. Rounds: no result yet. Evening: picks after the end, and contacts only when two people picked each other.         |
 
-These values were chosen for the demo: at most 3 picks, a 24-hour pick window, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.
+These values were chosen for the demo: at most 3 picks and a 24-hour pick window for the evening program, 3 wrong typed numbers before only a scan connects, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.

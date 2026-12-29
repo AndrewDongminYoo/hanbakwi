@@ -104,8 +104,8 @@ Task 6 adds this to the section "Wrong number" of the design.
 - `paused(state: DayState, at: Moment): DayState`, called when the app stops being active and again when it becomes active
 - `profileLeft(state: DayState, active: boolean, now: Moment): number`, the milliseconds until the profile must disappear, or 0. It is 0 when the app is not active, no connection exists, this connection is closing, a request failed that was sent after the shown one, or the shown one was sent before `pausedAt`. Otherwise it is the smaller of the time left in the round and the rest of the 10 seconds. Both count from `sentAt` with `elapsed`, at `now` or at `receivedAt`, whichever is later.
 
-- [ ] **Step 1:** Write `connections.test.ts`: `parsePersonText` returns null for a check-in text, a value of 31 characters and trailing text; the end is the early end, or exactly `startedAt + round * 10 minutes`.
-- [ ] **Step 2:** Write `day-state.test.ts` with whole sequences, because `apps/mobile` has no test runner:
+- [x] **Step 1:** Write `connections.test.ts`: `parsePersonText` returns null for a check-in text, a value of 31 characters and trailing text; the end is the early end, or exactly `startedAt + round * 10 minutes`.
+- [x] **Step 2:** Write `day-state.test.ts` with whole sequences, because `apps/mobile` has no test runner:
   - A slow answer: 3 seconds are left in the answer, and it took 4 seconds. The profile is never visible.
   - The other person ends the connection: the next answer has no connection, and the profile is gone.
   - A failed request hides it, an older failure does not, and the next success shows it again.
@@ -115,9 +115,9 @@ Task 6 adds this to the section "Wrong number" of the design.
   - `closingConnection` hides it at once. A poll with the same connection keeps it hidden, and an answer with a new connection shows the new one.
   - An inactive app shows nothing. After it becomes active, the old answer and a late answer to a request from before the pause show nothing, and the first new answer shows the profile.
   - Two polls with the same revision arrive in the wrong order: the round does not go back.
-- [ ] **Step 3:** Run `pnpm --filter @hanbakwi/domain test`. Expected: FAIL.
-- [ ] **Step 4:** Implement, and run the command again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat(domain): add the connection rules`.
+- [x] **Step 3:** Run `pnpm --filter @hanbakwi/domain test`. Expected: FAIL.
+- [x] **Step 4:** Implement, and run the command again. Expected: PASS.
+- [x] **Step 5:** Commit `feat(domain): add the connection rules`.
 
 ### Task 2: Connections on the server
 
@@ -159,7 +159,7 @@ Task 6 adds this to the section "Wrong number" of the design.
 
 Messages: `roundChanged` "라운드가 바뀌었어요. 새 라운드의 상대와 연결해 주세요.", `personNotFound` "그 번호나 코드를 찾을 수 없어요. 상대의 화면을 다시 확인해 주세요.", `personNotInRound` "상대가 아직 이번 라운드에 참여하지 않아요.", `personBusy` "상대가 이번 라운드에 이미 다른 분과 연결됐어요.", `alreadyMet` "이미 이야기한 분이에요.", `typingBlocked` "번호를 여러 번 잘못 입력해서, 이제 QR 코드로만 연결할 수 있어요.", `outdated` "연결 상태가 바뀌었어요. 화면을 확인하고 다시 시도해 주세요."
 
-- [ ] **Step 1:** Write `connections.test.ts` in `apps/web/test` with one test for each group:
+- [x] **Step 1:** Write `connections.test.ts` in `apps/web/test` with one test for each group:
   - By number and by code: both people get the connection, the profile of the other, `byMe` and the method.
   - The second person repeats it at once: 200 with the same ID, also with an old `last`.
   - The same gender, the own code, an unknown number, a code of another meetup, a person without check-in, and a late person, and a person whose order is no longer paid.
@@ -177,18 +177,18 @@ Messages: `roundChanged` "라운드가 바뀌었어요. 새 라운드의 상대�
   - Each change raises `revision` once, and a repeated request does not.
   - The three unique indexes refuse direct inserts, and accept them when the first row is marked as wrong. The database refuses a man as `woman_id`, a person without check-in, and a null.
   - While connected, no answer contains the name, the phone number or the user ID of the partner.
-- [ ] **Step 2:** Run `pnpm --filter @hanbakwi/web test`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Choose `man_id` and `woman_id` by gender. Read the partner's profile with `loadProfile` and `toProfileCard`.
-- [ ] **Step 4:** Run the command again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat(web): connect two people for one round`.
+- [x] **Step 2:** Run `pnpm --filter @hanbakwi/web test`. Expected: FAIL.
+- [x] **Step 3:** Implement. Choose `man_id` and `woman_id` by gender. Read the partner's profile with `loadProfile` and `toProfileCard`.
+- [x] **Step 4:** Run the command again. Expected: PASS.
+- [x] **Step 5:** Commit `feat(web): connect two people for one round`.
 
 ### Task 3: Sample data
 
-- [ ] **Step 1:** Change the tests first: the meetup of a new member is `m07` (`evening`), has just ended and gives no penalty; the test "each recipient condition" in `admin.test.ts` starts it at `START - 2.5 * HOUR`; the four sample people of the ready meetup have a profile that passes `profileError`; one tester connects to sample number 2 by typing.
-- [ ] **Step 2:** Run the web tests. Expected: FAIL.
-- [ ] **Step 3:** Implement. The demo meetup starts 3.5 hours before now, because `evening` lasts 150 minutes and it must have ended an hour ago.
-- [ ] **Step 4:** Run the command again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat(web): move the meetup of a new member to the evening program`.
+- [x] **Step 1:** Change the tests first: the meetup of a new member is `m07` (`evening`), has just ended and gives no penalty; the test "each recipient condition" in `admin.test.ts` starts it at `START - 2.5 * HOUR`; the four sample people of the ready meetup have a profile that passes `profileError`; one tester connects to sample number 2 by typing.
+- [x] **Step 2:** Run the web tests. Expected: FAIL.
+- [x] **Step 3:** Implement. The demo meetup starts 3.5 hours before now, because `evening` lasts 150 minutes and it must have ended an hour ago.
+- [x] **Step 4:** Run the command again. Expected: PASS.
+- [x] **Step 5:** Commit `feat(web): move the meetup of a new member to the evening program`.
 
 ### Task 4: The end of the old picks for rotation programs
 
@@ -196,38 +196,38 @@ Messages: `roundChanged` "라운드가 바뀌었어요. 새 라운드의 상대�
 - For a rotation meetup, `people` is always empty, `submitted` is false, and `phase` does not change. `POST /matches/:id/picks` answers 409 `noPicks` "이 모임은 대화가 끝날 때 상대를 골라요.", writes nothing and notifies nobody.
 - The order by member number and the filter for absent people in `matchSession` have no use any more. Remove them, and their tests.
 
-- [ ] **Step 1:** Write tests: the three values of `result`; a rotation meetup after its end gives no people and refuses picks; picks that are inserted directly for both sides show no contact and no notification; `evening` keeps the 24 hours, the limit of 3 and the contacts for a mutual pick, without a check-in as a condition.
-- [ ] **Step 2:** Run the web tests. Expected: FAIL.
-- [ ] **Step 3:** Implement, and run the command again. Expected: PASS.
-- [ ] **Step 4:** Commit `feat(web): end the old picks for meetups with rounds`.
+- [x] **Step 1:** Write tests: the three values of `result`; a rotation meetup after its end gives no people and refuses picks; picks that are inserted directly for both sides show no contact and no notification; `evening` keeps the 24 hours, the limit of 3 and the contacts for a mutual pick, without a check-in as a condition.
+- [x] **Step 2:** Run the web tests. Expected: FAIL.
+- [x] **Step 3:** Implement, and run the command again. Expected: PASS.
+- [x] **Step 4:** Commit `feat(web): end the old picks for meetups with rounds`.
 
 ### Task 5: App
 
-- [ ] **Step 1:** Run `pnpm --filter @hanbakwi/mobile add uqr@0.1.3`. Add `PersonQr.tsx`: `encode()` gives the modules, and each row draws one `View` for each run of dark modules. It has a white border of 4 modules, in every color scheme, and the label "내 QR 코드".
-- [ ] **Step 2:** Show the own number and `PersonQr` in one box above everything else, in every phase from the check-in to the end of the meetup. The box does not depend on the round or on the network.
-- [ ] **Step 3:** Change `CodeScanner` to take `read: (text: string) => string | null`, which returns a problem text or null when it accepted the code, and the two texts for the hint and for a missing camera. Keep one request for each code. For a person, the hint is "상대의 화면에 있는 QR 코드를 비춰 주세요.", and the text for a missing camera names the number only when the member can type.
-- [ ] **Step 4:** Replace the state of `usePoll` with `DayState` and its functions. Every answer, also the one to a change, goes through `answered`. After a refused or failed change, the app asks for the state at once. A timer with `profileLeft` hides the profile at the exact moment.
-- [ ] **Step 5:** Add the connect form to the round screen: "상대 QR 코드 찍기" and a number field.
+- [x] **Step 1:** Run `pnpm --filter @hanbakwi/mobile add uqr@0.1.3`. Add `PersonQr.tsx`: `encode()` gives the modules, and each row draws one `View` for each run of dark modules. It has a white border of 4 modules, in every color scheme, and the label "내 QR 코드".
+- [x] **Step 2:** Show the own number and `PersonQr` in one box above everything else, in every phase from the check-in to the end of the meetup. The box does not depend on the round or on the network.
+- [x] **Step 3:** Change `CodeScanner` to take `read: (text: string) => string | null`, which returns a problem text or null when it accepted the code, and the two texts for the hint and for a missing camera. Keep one request for each code. For a person, the hint is "상대의 화면에 있는 QR 코드를 비춰 주세요.", and the text for a missing camera names the number only when the member can type.
+- [x] **Step 4:** Replace the state of `usePoll` with `DayState` and its functions. Every answer, also the one to a change, goes through `answered`. After a refused or failed change, the app asks for the state at once. A timer with `profileLeft` hides the profile at the exact moment.
+- [x] **Step 5:** Add the connect form to the round screen: "상대 QR 코드 찍기" and a number field.
   - The form keeps `round` and `last` from the moment of the scan or of the first digit. When one of them changes, it clears the field and closes the confirmation.
   - A number other than `round.partner` opens "표에 있는 번호는 N번이에요. 그래도 M번과 연결할까요?". Without a partner in the plan, the text is "이번 라운드는 쉬는 차례예요. M번과 연결할까요?".
   - After a network failure, the app first asks for the state. When there is still no connection, "다시 시도하기" sends the same request with the same `round` and `last`. The app never repeats a request that the server refused.
   - With `canType: false`, the field disappears and the text says that a scan still works.
   - When `connect` and `connection` are null in a round, the screen says "이번 라운드의 대화는 끝났어요." and offers "방금 연결은 다른 분이었어요" for `ended`.
-- [ ] **Step 6:** Add the connected screen: `ProfileCard`, the number of the partner, how the connection was made, the time left, "대화 마치기" with a confirmation, and "다른 분이에요". Both hide the profile before the request is sent. When the request fails, the profile stays hidden and the same action can be sent again. When `profileLeft` is 0 for another reason, the screen shows "연결을 확인하고 있어요." in place of the profile.
-- [ ] **Step 7:** At the end of a rotation meetup, show "결과는 준비 중이에요." and no button to the picks. In the "매칭" tab, a past meetup shows the same text for `later`, and "모임이 시작되지 않아서 결과가 없어요." for `none`.
-- [ ] **Step 8:** Run `pnpm typecheck` and commit `feat(mobile): connect to a person and show the profile`.
+- [x] **Step 6:** Add the connected screen: `ProfileCard`, the number of the partner, how the connection was made, the time left, "대화 마치기" with a confirmation, and "다른 분이에요". Both hide the profile before the request is sent. When the request fails, the profile stays hidden and the same action can be sent again. When `profileLeft` is 0 for another reason, the screen shows "연결을 확인하고 있어요." in place of the profile.
+- [x] **Step 7:** At the end of a rotation meetup, show "결과는 준비 중이에요." and no button to the picks. In the "매칭" tab, a past meetup shows the same text for `later`, and "모임이 시작되지 않아서 결과가 없어요." for `none`.
+- [x] **Step 8:** Run `pnpm typecheck` and commit `feat(mobile): connect to a person and show the profile`.
 
 ### Task 6: Copy and checks
 
-- [ ] **Step 1:** Change the copy that this change makes wrong:
+- [x] **Step 1:** Change the copy that this change makes wrong:
   - `content.ts`, FAQ "마음에 든 사람과는 어떻게 이어지나요?": "저녁 식탁 모임은 끝나고 24시간 안에 최대 3명을 고르고, 서로 고르면 이름과 연락처가 공개돼요. 다른 모임은 대화가 끝날 때 고르는 방식으로 준비하고 있어요."
   - `apps/web/src/app/page.tsx`, third step: "앱으로 체크인하고 상대와 연결하면, 이야기하는 동안 서로의 프로필을 볼 수 있어요."
   - `apps/web/src/app/matching/page.tsx`: the texts for `later` and `none`
   - `README.md`: the rows "Matching" and "Profile", the paragraph below the table, the sentence about the meetup of a new member, and how to connect in the ready meetup
   - The design document, section "Wrong number": the wrong mark after an early end, with the date of the change
-- [ ] **Step 2:** Run `pnpm typecheck`, `pnpm test`, `pnpm build`, the app bundle for iOS and Android, and `trunk check --all --no-fix`. Expected: all exit with 0.
-- [ ] **Step 3:** In browsers with a new database, two members check in and the operator starts. Then: connect by number, compare both profiles, mark it as wrong, connect again, end it, and confirm that a new connection is refused. In the next round, connect, cut the network of one phone, and confirm that its profile disappears within 10 seconds and returns. Let the round end and confirm that both profiles disappear. Decode the personal QR code from a screenshot, also on a phone that lost the network directly after the check-in.
-- [ ] **Step 4:** With one new member and camera permission refused, complete the ready meetup alone: type the check-in code, connect to the two sample people by number in two of the three rounds, see the rest in the other one, and reach the end.
-- [ ] **Step 5:** Commit `docs: describe connections and the end of the old picks`.
+- [x] **Step 2:** Run `pnpm typecheck`, `pnpm test`, `pnpm build`, the app bundle for iOS and Android, and `trunk check --all --no-fix`. Expected: all exit with 0.
+- [x] **Step 3:** In browsers with a new database, two members check in and the operator starts. Then: connect by number, compare both profiles, mark it as wrong, connect again, end it, and confirm that a new connection is refused. In the next round, connect, cut the network of one phone, and confirm that its profile disappears within 10 seconds and returns. Let the round end and confirm that both profiles disappear. Decode the personal QR code from a screenshot, also on a phone that lost the network directly after the check-in.
+- [x] **Step 4:** With one new member and camera permission refused, complete the ready meetup alone: type the check-in code, connect to the two sample people by number in two of the three rounds, see the rest in the other one, and reach the end.
+- [x] **Step 5:** Commit `docs: describe connections and the end of the old picks`.
 
 A scan between two phones needs two physical phones. Issue #6 owns that check.

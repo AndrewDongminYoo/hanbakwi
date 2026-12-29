@@ -907,10 +907,9 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
           `SELECT u.id, u.name, u.phone, u.birth_year AS birthYear, u.job_group AS jobGroup, c.number
           FROM orders o JOIN users u ON u.id = o.user_id
           LEFT JOIN check_ins c ON c.schedule_id = o.schedule_id AND c.user_id = o.user_id
-          WHERE o.schedule_id = ? AND o.status = 'paid' AND u.gender != ? ORDER BY CASE WHEN ? THEN c.number END, o.rowid`,
+          WHERE o.schedule_id = ? AND o.status = 'paid' AND u.gender != ? ORDER BY c.number IS NULL, c.number, o.rowid`,
           scheduleId,
-          user.gender,
-          started ? 1 : 0
+          user.gender
           // After rounds, the list has the people and the numbers of the venue.
         ).filter((p) => !started || p.number !== null);
   const picks = all<Pick>(
@@ -928,7 +927,8 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
       id: p.id,
       jobGroup: p.jobGroup,
       picked: picks.some((k) => k.from === user.id && k.to === p.id),
-      seat: started && p.number !== null ? p.number : i + 1,
+      // The numbers of the venue have no gap, so this is the same number for everybody who has one.
+      seat: i + 1,
     })),
     phase,
     scheduleId,

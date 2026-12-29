@@ -310,6 +310,31 @@ test("the picks of a started meetup use the numbers of the venue, without absent
   assert.equal(pick.status, 400);
 });
 
+test("without a start, the picks keep the numbers and list the others after them", async () => {
+  const a = app();
+  const m = meetup(a, START);
+  const [man, first, second, third] = [
+    await m.member(1),
+    await m.member(2, "female"),
+    await m.member(3, "female"),
+    await m.member(4, "female"),
+  ];
+  await m.enter(third.token);
+  await m.enter(second.token);
+  a.clock.now = START + 2 * HOUR;
+  const session = (await a.call<MatchSession[]>("GET", "/matches", man.token)).data.find(
+    (s) => s.scheduleId === "day"
+  );
+  assert.deepEqual(
+    session?.people.map((p) => [p.seat, p.id]),
+    [
+      [1, third.id],
+      [2, second.id],
+      [3, first.id],
+    ]
+  );
+});
+
 test("the server says when the screen of the day can be opened", async () => {
   const a = app();
   const m = meetup(a, START + DAY);

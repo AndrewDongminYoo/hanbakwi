@@ -70,7 +70,16 @@ function Day({ scheduleId }: { scheduleId: string }) {
       {day.phase === "ended" && (
         <>
           <T tone="h2">모임이 끝났어요</T>
-          <Button label="매칭에서 고르기" onPress={() => router.dismissTo("/matching")} />
+          <Button
+            label="매칭에서 고르기"
+            onPress={() =>
+              // The time makes each press a new request, also after the member changed the tab.
+              router.dismissTo({
+                params: { at: String(Date.now()), tab: "past" },
+                pathname: "/matching",
+              })
+            }
+          />
         </>
       )}
     </Screen>

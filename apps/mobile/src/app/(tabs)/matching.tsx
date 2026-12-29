@@ -1,6 +1,6 @@
 import { formatDateTime, MAX_PICKS, PICK_WINDOW, type MatchSession } from "@hanbakwi/domain";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { SignInGate } from "@/components/SignInGate";
 import { Box, Button, Chip, colors, Screen, Sheet, Status, styles, T } from "@/components/ui";
@@ -34,6 +34,10 @@ export default function Matching() {
 
 function Sessions() {
   const [tab, setTab] = useState<Tab>("past");
+  const wanted = useLocalSearchParams<{ at?: string; tab?: string }>();
+  useEffect(() => {
+    if (wanted.tab === "past") setTab("past");
+  }, [wanted.at, wanted.tab]);
   const { data, error, onRefresh, refreshing, reload, setData } = useLoad(api.matches);
   const router = useRouter();
   const now = Date.now();

@@ -3,6 +3,7 @@ import {
   formatLeft,
   GENDER_NAMES,
   parseCheckInText,
+  roundLeft,
   type DayView,
 } from "@hanbakwi/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -12,6 +13,7 @@ import { Answers, Notes } from "@/components/Answers";
 import { CodeScanner } from "@/components/CodeScanner";
 import { Connect, Connected, Ended } from "@/components/Partner";
 import { PersonQr } from "@/components/PersonQr";
+import { Results } from "@/components/Results";
 import { SignInGate } from "@/components/SignInGate";
 import { Box, Button, colors, Screen, Sheet, Status, styles, T } from "@/components/ui";
 import { api, errorMessage, useSession } from "@/lib/session";
@@ -36,10 +38,10 @@ function Day({ scheduleId }: { scheduleId: string }) {
   const { act, active, close, error, reload, state } = usePoll(load, nextChange);
   const profileVisible = useProfileVisible(state, active);
   const day = state.answer?.data;
-  const left = useLeft(state.answer, day?.round?.remainingMs ?? null);
+  const left = useLeft(state.answer, roundLeft);
   /** The round is over or unknown until the server answers again. */
   const unknown = !!day?.round && left === 0;
-  if (!day)
+  if (!state.answer || !day)
     return (
       <Screen>
         <Status error={error} loading onRetry={reload} />
@@ -118,9 +120,7 @@ function Day({ scheduleId }: { scheduleId: string }) {
       {day.phase === "ended" && (
         <>
           <T tone="h2">모임이 끝났어요</T>
-          {day.hasRounds ? (
-            <T>결과는 준비 중이에요.</T>
-          ) : (
+          {!day.hasRounds ? (
             <Button
               label="매칭에서 고르기"
               onPress={() =>
@@ -131,6 +131,18 @@ function Day({ scheduleId }: { scheduleId: string }) {
                 })
               }
             />
+          ) : day.checkedInAt === null ? (
+            <T>참여한 대화가 없어서 결과가 없어요.</T>
+          ) : day.results ? (
+            <Results answer={state.answer} results={day.results} />
+          ) : (
+            day.answers && (
+              <T>
+                {day.answers.confirmed
+                  ? `${formatDateTime(day.answers.until)}에 결과를 볼 수 있어요.`
+                  : `운영자가 퇴장을 확인하면 10분 뒤에 결과를 볼 수 있어요. 확인이 없으면 ${formatDateTime(day.answers.until)}에 공개돼요.`}
+              </T>
+            )
           )}
         </>
       )}

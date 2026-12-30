@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type SetStateAction } from "react";
 import { errorMessage } from "./session";
 
 /** Loads data each time the screen gains focus. `load` must be memoized. */
@@ -29,5 +29,10 @@ export function useLoad<T>(load: () => Promise<T>) {
     await reload();
     setRefreshing(false);
   }, [reload]);
-  return { data, error, onRefresh, refreshing, reload, setData };
+  /** For the answer to a change. It is newer than every load that was sent before it arrived. */
+  const replace = useCallback((next: SetStateAction<T | null>) => {
+    latest.current += 1;
+    setData(next);
+  }, []);
+  return { data, error, onRefresh, refreshing, reload, replace };
 }

@@ -31,6 +31,12 @@ const CHOICES: ReadonlyArray<{ id: Choice; text: string }> = [
 const nameOf = (day: DayView, c: { number: number; round: number }) =>
   `${c.round}라운드 · ${otherGender(day)} ${c.number}번`;
 
+/** The deadline can change while a form is open, so the form shows it too. */
+const deadlineOf = ({ confirmed, until }: NonNullable<DayView["answers"]>) =>
+  confirmed
+    ? `${formatDateTime(until)}에 마감돼요.`
+    : `운영자가 퇴장을 확인하면 10분 뒤에 마감돼요. 확인이 없으면 ${formatDateTime(until)}에 마감돼요.`;
+
 const isNotSaved = (e: unknown) => e instanceof ApiError && provesNotSaved(e.code);
 
 /**
@@ -59,15 +65,21 @@ export function Answers({
     const left = Object.entries(failures).filter(([id, f]) => f.notSaved || !arrived.has(id));
     if (left.length < Object.keys(failures).length) setFailures(Object.fromEntries(left));
   }, [day.sent, failures]);
+  // The results have the same conversations with the same mark. Only the ones
+  // that the member answered with "만난 적 없는 분이에요" are not there.
+  const inResults = new Set(
+    shown.length === 0 ? day.results?.people.map((person) => person.id) : undefined
+  );
+  const sent = day.sent.filter((c) => !inResults.has(c.id)).reverse();
   if (!answers || talks.length === 0)
     return (
       <>
         {shown}
         {/* Without the forms, it still tells which answers arrived before the release. */}
-        {day.sent.length > 0 && (
+        {sent.length > 0 && (
           <Box>
             <T tone="h2">보낸 답</T>
-            {[...day.sent].reverse().map((c) => (
+            {sent.map((c) => (
               <View key={c.id} style={{ gap: 8 }}>
                 <T tone="strong">{nameOf(day, c)}</T>
                 <Sent />
@@ -92,10 +104,7 @@ export function Answers({
   return (
     <Box>
       <T tone="h2">대화는 어땠어요?</T>
-      <T tone="muted">
-        {formatDateTime(answers.until)}까지 답할 수 있어요. 답하지 않으면 선택하지 않은 것으로
-        처리돼요.
-      </T>
+      <T tone="muted">{deadlineOf(answers)} 답하지 않으면 선택하지 않은 것으로 처리돼요.</T>
       {shown}
       {talks.map((talk) => (
         <View key={talk.id} style={{ gap: 8 }}>
@@ -105,6 +114,7 @@ export function Answers({
           ) : (
             <OpenTalk
               day={day}
+              deadline={deadlineOf(answers)}
               name={nameOf(day, talk)}
               onSend={(input) => send(talk, input)}
               problem={failures[talk.id]?.text ?? null}
@@ -125,11 +135,13 @@ const Sent = () => (
 /** Holds the draft, because a closed sheet forgets its content. */
 function OpenTalk({
   day,
+  deadline,
   name,
   onSend,
   problem,
 }: {
   day: DayView;
+  deadline: string;
   name: string;
   onSend: (input: AnswerInput) => Promise<void>;
   problem: string | null;
@@ -150,6 +162,10 @@ function OpenTalk({
       : { choice, impressions, note: cleanText(note) });
   const invalid = input && answerError(input);
   const { round } = day;
+  const visibility =
+    choice === "neverMet"
+      ? "이렇게 답한 것은 상대에게 알리지 않아요."
+      : "결과가 공개되면 상대가 선택과 첫인상을 볼 수 있어요.";
 
   async function send(next: AnswerInput) {
     if (busy) return;
@@ -181,10 +197,18 @@ function OpenTalk({
             지금은 {round.current}라운드예요. {round.table}번 테이블에서 만나요.
           </T>
         )}
+        <T accessibilityLiveRegion="polite" tone="muted">
+          {deadline}
+        </T>
         {confirming && input ? (
           <>
             <T tone="strong">답을 보낼까요?</T>
-            <T>보낸 뒤에는 바꿀 수 없어요. 상대에게는 답했는지 알리지 않아요.</T>
+            <T>
+              보낸 뒤에는 바꿀 수 없어요.{" "}
+              {input.choice === "neverMet"
+                ? visibility
+                : "결과가 공개되면 상대가 내 선택과 첫인상을 볼 수 있어요. 메모는 나만 볼 수 있어요."}
+            </T>
             <Button disabled={busy} label="보내기" onPress={() => void send(input)} />
             <Button label="돌아가기" light onPress={() => setConfirming(false)} />
           </>
@@ -201,6 +225,7 @@ function OpenTalk({
                 />
               ))}
             </View>
+            <T tone="muted">{visibility}</T>
             {choice !== "neverMet" && (
               <>
                 <T tone="strong">첫인상 (최대 {MAX_IMPRESSIONS}개)</T>

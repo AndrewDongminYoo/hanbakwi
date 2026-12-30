@@ -2,6 +2,7 @@ import {
   ApiError,
   OFFER_MAX_PEOPLE,
   parseFilter,
+  type AnswerInput,
   type Gender,
   type ConnectInput,
   type IdentityInput,
@@ -14,6 +15,7 @@ import {
   adminLogout,
   isAdmin,
 } from "./admin.ts";
+import { deleteNote, sendAnswer } from "./answers.ts";
 import {
   logout,
   requestCode,
@@ -94,6 +96,15 @@ function connectInput(body: Record<string, unknown>): ConnectInput {
   };
 }
 
+/** `sendAnswer` checks the values. */
+function answerInput(body: Record<string, unknown>): AnswerInput {
+  return {
+    choice: text(body.choice) as AnswerInput["choice"],
+    impressions: texts(body.impressions) as AnswerInput["impressions"],
+    note: text(body.note, LONG_TEXT_MAX),
+  };
+}
+
 function member(c: Context): User {
   if (!c.user) throw new ApiError(401, "signInRequired", "로그인이 필요해요.");
   return c.user;
@@ -107,8 +118,8 @@ function requireOperator(c: Context): void {
   if (!isAdmin(c.db, c.adminToken, c.now))
     throw new ApiError(401, "adminSignInRequired", "운영자 로그인이 필요해요.");
 }
-/** Only stops a huge body. `profileError` checks the real limits, which do not count UTF-16 units. */
-const PROFILE_MAX = 2000;
+/** Only stops a huge body. The domain checks the real limits, which do not count UTF-16 units. */
+const LONG_TEXT_MAX = 2000;
 const id = (c: Context) => c.params[0] ?? "";
 const done = { ok: true };
 
@@ -118,6 +129,11 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     "DELETE",
     /^\/bookmarks\/([\w-]+)$/,
     (c) => (service.setBookmark(c.db, member(c), id(c), false), done),
+  ],
+  [
+    "DELETE",
+    /^\/days\/([\w-]+)\/notes\/([\w-]+)$/,
+    (c) => deleteNote(c.db, member(c), id(c), c.params[1] ?? "", c.clock),
   ],
   [
     "DELETE",
@@ -205,6 +221,11 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ],
   [
     "POST",
+    /^\/days\/([\w-]+)\/connections\/([\w-]+)\/answer$/,
+    (c) => sendAnswer(c.db, member(c), id(c), c.params[1] ?? "", answerInput(c.body), c.clock),
+  ],
+  [
+    "POST",
     /^\/days\/([\w-]+)\/connections\/([\w-]+)\/end$/,
     (c) => endConnection(c.db, member(c), id(c), c.params[1] ?? "", c.clock),
   ],
@@ -261,8 +282,8 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     /^\/profile$/,
     (c) =>
       saveProfile(c.db, member(c), {
-        idealType: text(c.body.idealType, PROFILE_MAX),
-        introduction: text(c.body.introduction, PROFILE_MAX),
+        idealType: text(c.body.idealType, LONG_TEXT_MAX),
+        introduction: text(c.body.introduction, LONG_TEXT_MAX),
       }),
   ],
   ["POST", /^\/quote$/, (c) => service.quote(c.db, member(c), quoteInput(c.body), c.now)],

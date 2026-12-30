@@ -7,6 +7,7 @@ import {
   type ConnectInput,
   type DayView,
 } from "@hanbakwi/domain";
+import { addSampleAnswer } from "./answers.ts";
 import type { User } from "./auth.ts";
 import {
   currentRound,
@@ -20,7 +21,7 @@ import { transaction, type Db } from "./db.ts";
 import { loadProfile } from "./profiles.ts";
 import { all, one, run } from "./service.ts";
 
-interface Connection {
+export interface Connection {
   endedAt: number | null;
   id: string;
   madeBy: string;
@@ -45,6 +46,20 @@ const connectionsOf = (db: Db, scheduleId: string, userId: string, round: number
     round,
     userId
   );
+
+/** The connection with this ID, only for one of its two people. */
+export function memberConnection(db: Db, user: User, scheduleId: string, id: string): Connection {
+  const c = one<Connection>(
+    db,
+    `${CONNECTION_SQL} WHERE id = ? AND schedule_id = ? AND ? IN (man_id, woman_id)`,
+    id,
+    scheduleId,
+    user.id
+  );
+  if (!c) throw new ApiError(404, "notFound", "연결을 찾을 수 없어요.");
+  return c;
+}
+
 const validOf = (list: readonly Connection[]) => list.find((c) => c.wrongAt === null);
 
 function canType(db: Db, scheduleId: string, userId: string): boolean {
@@ -181,11 +196,12 @@ export function connect(
         "partnerFirst",
         "상대가 마친 대화예요. 상대가 내 QR 코드를 찍거나 번호를 입력하면 다시 연결돼요."
       );
+    const id = randomUUID();
     run(
       db,
       `INSERT INTO connections (id, schedule_id, round, man_id, woman_id, made_by, method, at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      randomUUID(),
+      id,
       scheduleId,
       round,
       manId,
@@ -194,6 +210,7 @@ export function connect(
       method,
       now
     );
+    addSampleAnswer(db, scheduleId, id, targetId);
     raiseRevision(db, scheduleId);
     return dayView(db, user, scheduleId, now);
   });
@@ -211,14 +228,7 @@ function change(
   return transaction(db, () => {
     const now = clock();
     requireOrder(db, user, scheduleId);
-    const c = one<Connection>(
-      db,
-      `${CONNECTION_SQL} WHERE id = ? AND schedule_id = ? AND ? IN (man_id, woman_id)`,
-      connectionId,
-      scheduleId,
-      user.id
-    );
-    if (!c) throw new ApiError(404, "notFound", "연결을 찾을 수 없어요.");
+    const c = memberConnection(db, user, scheduleId, connectionId);
     const isMan = user.id === c.manId;
     const repeated = action === "end" ? (isMan ? c.manEnded : c.womanEnded) : c.wrongAt !== null;
     if (repeated) return dayView(db, user, scheduleId, now);

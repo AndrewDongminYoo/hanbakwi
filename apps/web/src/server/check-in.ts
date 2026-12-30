@@ -17,6 +17,7 @@ import {
   type ProgramId,
   type ScheduleState,
 } from "@hanbakwi/domain";
+import { answerState } from "./answers.ts";
 import type { User } from "./auth.ts";
 import { connectionState } from "./connections.ts";
 import { transaction, type Db } from "./db.ts";
@@ -159,10 +160,10 @@ export function checkIn(
   return result;
 }
 
-const loadCheckIn = (db: Db, scheduleId: string, userId: string) =>
-  one<{ at: number; card: string; number: number | null }>(
+export const loadCheckIn = (db: Db, scheduleId: string, userId: string) =>
+  one<{ at: number; card: string; number: number | null; revision: number }>(
     db,
-    "SELECT at, card, number FROM check_ins WHERE schedule_id = ? AND user_id = ?",
+    "SELECT at, card, number, revision FROM check_ins WHERE schedule_id = ? AND user_id = ?",
     scheduleId,
     userId
   );
@@ -223,6 +224,7 @@ export function dayView(db: Db, user: User, scheduleId: string, now: number): Da
     ...(own === null
       ? { connect: null, connection: null, ended: null }
       : connectionState(db, user, scheduleId, own)),
+    ...answerState(db, user, day, now),
     at: now,
     card: rotation ? (mine?.card ?? null) : null,
     checkedInAt: mine?.at ?? null,
@@ -234,7 +236,8 @@ export function dayView(db: Db, user: User, scheduleId: string, now: number): Da
     number: mine?.number ?? null,
     opensAt: day.startsAt - CHECK_IN_OPENS_MS,
     phase: phase(),
-    revision: day.revision,
+    // Both only grow. The own one counts changes that nobody else may notice.
+    revision: day.revision + (mine?.revision ?? 0),
     round,
     scheduleId,
     startsAt: day.startsAt,

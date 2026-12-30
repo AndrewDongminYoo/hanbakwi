@@ -60,6 +60,7 @@ import {
   type ScheduleState,
   type WaitlistItem,
 } from "@hanbakwi/domain";
+import { deleteExpiredNotes } from "./answers.ts";
 import { hash, type User } from "./auth.ts";
 import { loadDay, settleArrivals } from "./check-in.ts";
 import { transaction, type Db } from "./db.ts";
@@ -248,6 +249,7 @@ const bookmarkedIds = (db: Db, user: User | null) =>
 export function settle(db: Db, now: number): void {
   settleStates(db, now);
   settleArrivals(db, now);
+  deleteExpiredNotes(db, now);
 }
 
 function settleStates(db: Db, now: number): void {

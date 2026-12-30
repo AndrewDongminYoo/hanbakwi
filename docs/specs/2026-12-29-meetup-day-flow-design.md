@@ -34,8 +34,8 @@ A member then decides about a person directly after the conversation, and not fr
 ## Non-goals
 
 - The content of the profile (issue #3) and the list of conversation topics (issue #5).
-- How impressions are shown to the person who received them, and Cupid (issue #8).
-- The results screen and its notification (issue #9). This document fixes only the earliest time.
+- Cupid (issue #8). Changed on 2026-12-30, as requested: how impressions are shown is now in "Release".
+- The layout of the results screen (issue #9). Changed on 2026-12-30: "Release" fixes what it shows and when.
 - Offline synchronization, or a connection that is added after its round **(call)**.
 - Pause, extension or restart of a round by the operator **(call)**.
 - Check-in by the operator for a member without a working phone **(call)**. That member can sign in on another phone.
@@ -46,7 +46,7 @@ A member then decides about a person directly after the conversation, and not fr
 The project fails if any of these is true, even if everything else works:
 
 - The server returns a member's profile to a person who is not connected to that member now, or a phone shows it longer than the delay in "Privacy limit" allows.
-- In a rotation meetup, a name, a phone number, a choice or an impression is visible to the other person earlier than 10 minutes after the end.
+- In a rotation meetup, a name, a phone number, a choice or an impression is visible to the other person before the release. Changed on 2026-12-30, as requested: the release is no longer 10 minutes after the end. See "Release".
 - A note is returned to anybody except the account that wrote it.
 - A member who checked in on time gets a penalty, or anybody gets a no-show record for a rotation meetup that the operator never started.
 - The flow cannot continue without camera permission.
@@ -269,6 +269,7 @@ The server does not refuse the mark because of an answer, because that would tel
 If nobody noticed before the connection ended, the form has the answer "만난 적 없는 분이에요".
 It closes the form of that person as "not chosen".
 The impressions that the other person gave for this connection are then never released, and the other person is not told.
+Added on 2026-12-30: the results of the person who gave this answer do not have the conversation, so the choice of the other person is not released there either.
 
 #### Privacy limit
 
@@ -347,24 +348,41 @@ In this demo anybody can sign in as anybody.
 ### Release
 
 ```plaintext
-release = end of the rotation meetup + 10 minutes
+release = confirmation that everybody left + 10 minutes
+        = end of the rotation meetup + 60 minutes, without a confirmation
 ```
 
-Contacts become visible only when both people chose each other, and not earlier than 10 minutes after the end.
-This was requested.
+Changed on 2026-12-30, as requested: the results open 10 minutes after everybody left, and the operator confirms the exit.
+Without a confirmation they open 1 hour after the last round.
+Before this change, the release was 10 minutes after the end of the meetup.
+
+Also requested on 2026-12-30: at the release, each member sees these things for each of the own conversations.
+
+- Who chose whom: both, only the other person, only the member, or nobody.
+- The impressions that the other person gave, with their author.
+- The name and the phone number of the other person, only when both chose "yes", and only for 24 hours after the release.
+
 The details below are **(call)**.
 
-At the release, a member sees the name and the phone number of each person for whom both chose "yes".
-Before it, the server returns nothing about the choice, the impressions or the note of the other person, and does not say whether the other person answered.
+- The operator can confirm from the end of the last round until 50 minutes after it, because a later confirmation could not make the release earlier. It cannot be undone, and a second one returns the first one.
+- A confirmation changes only the release. The end of the meetup, the arrival penalties and the 30 days of a note do not change.
+- The results also show the number, the birth-year band, the job group and the time of the connection. They never show the introduction or the ideal type.
+- From exactly 24 hours after the release, the server returns no name and no phone number, and the app hides them also without a network. The rest of the results stays.
+- A member who did not check in has no results, and the app says so.
+- Each member with a conversation that is not marked as wrong gets the same notification in the app, with or without a match. It has the time of the release, and the first request after the release writes it. It is not a push.
+
+Before the release, the server returns nothing about the choice, the impressions or the note of the other person, and does not say whether the other person answered.
 Added on 2026-12-30: the revision in the state of the meetup must not tell it either, because every member receives it.
 Each member therefore has an own revision, and only that one grows with an answer or a deleted note.
 The state contains the sum of the revision of the meetup and the own one.
 The server must also not send a notification: `submitPicks` tells the other person about a mutual pick at once today, and the new flow must not copy that.
-A person who was not chosen is not told so, before or after the release.
+Changed on 2026-12-30, as requested: a person who was not chosen is not told so before the release, but sees it in the results.
+Two things stay hidden after the release: a missing answer and "만난 적 없는 분이에요" both look like "여기까지 할게요" to the other person.
+The form tells the member before the send that the other person will see the choice and the impressions.
 
 Answers stop at the moment when results start, so nobody can answer after seeing a result.
 The transaction that saves an answer reads the server time and refuses the answer from the release on, also when the request started before it.
-Issue #9 owns the release and can move it later, but not earlier.
+A confirmation makes this deadline earlier, but nobody gets less than 10 minutes after it, and the app says so before it happens.
 Added on 2026-12-30: after the release the author still sees for which conversations an answer was sent, but not what it says.
 An answer can arrive just before the release while its response is lost, and then nothing else could tell the author.
 
@@ -378,9 +396,10 @@ Everything in this section is **(call)**, except that the operator page shows th
 The page needs the operator session, as the current `/admin` does.
 Without `ADMIN_PASSWORD` it does not exist, so check-in and rounds do not work either.
 
-1. **Today's meetups.** A list on `/admin` of confirmed meetups from 30 minutes before the start until their end.
+1. **Today's meetups.** A list on `/admin` of confirmed meetups from 30 minutes before the start until their end. Changed on 2026-12-30, as requested: a meetup with started rounds stays until its release, so that the operator can confirm the exit.
 2. **Venue screen.** The QR code, the 6 digits, the seconds until the next code, and the number of checked-in and paid people of each gender. Participants can see this screen, so it shows no name.
 3. **Start.** The button "첫 라운드 시작" with a confirmation that shows the people present, the number of rounds and the calculated end. After the start: the current round, the time left and the end. The QR code stays for late people.
+4. **Exit.** Added on 2026-12-30, as requested: after the last round, the button "모두 퇴장했어요" with a confirmation. The screen shows the time of the release.
 
 ### App
 
@@ -391,7 +410,7 @@ A member opens the day of the meetup from the "매칭" tab.
 3. **Round.** The round, the time left, the table, and the expected number of the partner. Actions: scan, or type a number. In a rest, the screen says so and shows the next table.
 4. **Connected.** The profile, the time left, "대화 마치기" and "다른 분이에요".
 5. **Answer.** The choice, the impressions and the note, with the text that a sent answer cannot be changed. An open form does not block the next round: it waits in a list until the release.
-6. **After the end.** The open forms and the time of the release, then the results from issue #9, and the member's own notes with a delete action.
+6. **After the end.** The open forms and the time of the release, then the results, and the member's own notes with a delete action. Changed on 2026-12-30, as requested: the results are grouped by who chose whom, and have the received impressions and, for 24 hours, the contact of a mutual choice.
 
 An `evening` member sees only the check-in, and the current picks after the end.
 
@@ -417,7 +436,7 @@ There are no migrations, so an old database stops the server with the message th
 The server must store these facts.
 Names and table layout belong to the builder.
 
-- For a schedule: the check-in secret, the operator's start time, the number of rounds, and whether arrival penalties were written.
+- For a schedule: the check-in secret, the operator's start time, the number of rounds, and whether arrival penalties were written. Added on 2026-12-30, as requested: the time when the operator confirmed the exit, and whether the notification about the results was written.
 - For a check-in: the member, the time, the number and the value of the personal QR code. One row for each member and schedule, and one owner for each number of a gender in a schedule.
 - For a failed check-in: the member, the schedule and the time.
 - For a connection: the pair, the round, the start, an early end, who made it, whether by scan or number, and whether it was marked as wrong.
@@ -467,15 +486,15 @@ The order is **(call)**.
 1. **Issue #3.** The profile, its validation, and an access rule that refuses everybody who is not connected.
 2. **Issue #4.** Check-in, the operator's screens, the start and the clock, numbers, the table plan, connections, arrival penalties, the refusal to cancel after check-in, and the new sample meetup. This change also ends the old picks for the rotation programs and moves the meetup of a new member to `evening`.
 3. **Issue #5.** Conversation topics while connected, the form with the choice, impressions and the note, and the deletion of notes.
-4. **Issue #9.** The release, and contacts for a mutual choice.
+4. **Issue #9.** The release, and contacts for a mutual choice. Changed on 2026-12-30, as requested: also the confirmation of the exit, who chose whom, and the received impressions.
 5. **Issue #6.** The check with two physical phones. It can start after step 3, because it does not need the release.
 
 The old picks must not stay after step 2: they show a contact directly after the end, and they let a member choose a person without a connection.
 Therefore a rotation meetup has no result between step 2 and step 4, and the app says that the result is not available yet.
 `evening` keeps its result in every version.
 
-Issue #8 decides how impressions are shown and what Cupid does.
-Step 4 can release contacts without it, but not impressions.
+Issue #8 decides what Cupid does.
+Changed on 2026-12-30, as requested: step 4 also releases the impressions, with their author, and does not wait for issue #8.
 
 ## Done when
 

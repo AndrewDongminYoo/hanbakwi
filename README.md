@@ -46,9 +46,12 @@ It needs its own password, because anybody can sign in as a member.
 Put `ADMIN_PASSWORD`, with at least 16 characters, in `apps/web/.env.local`.
 Without it, the page and its API answer 404.
 
-`/admin` also lists the meetups of today, from 30 minutes before the start until the end.
+`/admin` also lists the meetups of today, from 30 minutes before the start until the end, or until the results open when it has rounds.
 The venue screen of a meetup shows the check-in code, and its button starts the first round.
 After that, the clock of the server moves to the next round every 10 minutes.
+After the last round, press "모두 퇴장했어요" there when everybody has left, and the results open 10 minutes later.
+This is possible for 50 minutes and cannot be undone.
+Without it, the results open 1 hour after the last round.
 
 A member who paid but did not check in gets a no-show record after the end.
 A meetup with rounds that nobody started gives no records.
@@ -61,10 +64,11 @@ During a round, scan the personal QR code of the other person or type their numb
 Both then see the profile of the other until the round ends, somebody ends the conversation, or somebody marks the number as wrong.
 While they are connected, both see the same three topics.
 After each conversation, open "답하기" on the day screen and send a choice, first impressions and a private note.
-Nobody can answer from 10 minutes after the end of the last round, and a note is deleted after 30 days.
+Nobody can answer after the results open, and a note is deleted 30 days after the end.
 One tester can type the number of a sample person.
 A sample person with an odd number chooses the member, and one with an even number does not.
-Meetups with rounds have no result yet, so the app does not show these choices.
+After the last round, confirm the exit on the venue screen and wait 10 minutes.
+The day screen then shows who chose whom, the impressions that you received, and for 24 hours the contact of a mutual choice.
 
 An old database stops the server with a message that names `reset-data`.
 
@@ -105,9 +109,9 @@ pnpm build
 | Advertising     | Only with consent, and never from 21:00 to 08:00.                                                                           |
 | Attendee list   | Birth-year band and job group only, for members, refreshed daily at 20:00.                                                  |
 | Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back. |
-| Profile         | App only. Introduction up to 300 characters, ideal type up to 100. Visible only to a person who is connected now.           |
+| Profile         | App only. The introduction (300 characters) and the ideal type (100) are visible only while connected, not in the results.  |
 | Check-in        | App only, from 30 minutes before the start. The code changes every 30 seconds, and 5 wrong codes block for 5 minutes.       |
-| Answer          | App only, until 10 minutes after the end. One choice, up to 3 impressions and a private note for each conversation.         |
-| Matching        | App only. Rounds: answers, no result yet. Evening: picks after the end, and contacts when two people picked each other.     |
+| Answer          | App only, until the results open. One choice, up to 3 impressions and a private note for each conversation.                 |
+| Matching        | App only. Contacts only if mutual. Rounds: results after the exit, contacts for 24 hours. Evening: picks after the end.     |
 
 These values were chosen for the demo: at most 3 picks and a 24-hour pick window for the evening program, 3 wrong typed numbers before only a scan connects, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.

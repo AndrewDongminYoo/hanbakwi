@@ -1,6 +1,6 @@
 import { formatDateTime, MAX_PICKS, PICK_WINDOW, type MatchSession } from "@hanbakwi/domain";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { SignInGate } from "@/components/SignInGate";
 import { Box, Button, Chip, colors, Screen, Sheet, Status, styles, T } from "@/components/ui";
@@ -13,11 +13,15 @@ const TABS = [
   ["past", "지난 모임"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+const RELOAD_MS = 30_000;
 const EMPTY: Record<Tab, string> = {
   ongoing: "진행 중인 모임이 없어요.",
   past: "참여한 모임이 없어요.",
   upcoming: "예정된 모임이 없어요.",
 };
+
+/** The result can open while the tab is on the screen. */
+const awaitsResult = (s: MatchSession) => s.result === "later" && s.checkedIn;
 
 function tabOf(s: MatchSession, now: number): Tab {
   if (now < s.startsAt) return "upcoming";
@@ -38,7 +42,20 @@ function Sessions() {
   useEffect(() => {
     if (wanted.tab === "past") setTab("past");
   }, [wanted.at, wanted.tab]);
-  const { data, error, onRefresh, refreshing, reload, setData } = useLoad(api.matches);
+  const { data, error, onRefresh, refreshing, reload, replace } = useLoad(api.matches);
+  useFocusEffect(
+    useCallback(() => {
+      if (!data?.some(awaitsResult)) return;
+      const timer = setInterval(() => {
+        // Checked here, because nothing else runs when a meetup starts. The phase is from the
+        // server, because a slow clock of the phone must not stop this after the end.
+        const now = Date.now();
+        const started = (s: MatchSession) => s.phase !== "upcoming" || s.startsAt <= now;
+        if (data.some((s) => awaitsResult(s) && started(s))) void reload();
+      }, RELOAD_MS);
+      return () => clearInterval(timer);
+    }, [data, reload])
+  );
   const router = useRouter();
   const openDay = (scheduleId: string) =>
     router.push({ params: { scheduleId }, pathname: "/day/[scheduleId]" });
@@ -72,22 +89,30 @@ function Sessions() {
           <T tone="h2">{s.title}</T>
           <T tone="muted">{formatDateTime(s.startsAt)}</T>
           {/* In every tab, because a slow clock of the phone must not hide the open forms. */}
-          {s.result === "later" && s.phase !== "upcoming" && (
-            <>
-              <T>
-                대화가 끝날 때마다 답할 수 있고, 모임이 끝나고 10분이 지나면 마감돼요. 결과는 준비
-                중이에요.
-              </T>
-              <Button label="모임 화면 열기" light onPress={() => openDay(s.scheduleId)} />
-            </>
-          )}
+          {(s.result === "open" || (s.result === "later" && s.phase !== "upcoming")) &&
+            (!s.checkedIn ? (
+              <T tone="muted">참여한 대화가 없어서 결과가 없어요.</T>
+            ) : s.result === "open" ? (
+              <>
+                <T>결과가 공개됐어요.</T>
+                <Button label="결과 보기" onPress={() => openDay(s.scheduleId)} />
+              </>
+            ) : (
+              <>
+                <T>
+                  운영자가 퇴장을 확인하고 10분이 지나면 결과를 볼 수 있어요. 확인이 없으면 마지막
+                  라운드가 끝나고 1시간 뒤에 공개돼요. 그때까지 답할 수 있어요.
+                </T>
+                <Button label="모임 화면 열기" light onPress={() => openDay(s.scheduleId)} />
+              </>
+            ))}
           {tab === "past" && s.result === "none" && (
             <T tone="muted">모임이 시작되지 않아서 결과가 없어요.</T>
           )}
           {tab === "past" && s.result === "picks" && (
             <Picks
               onDone={(next) =>
-                setData((d) => d?.map((x) => (x.scheduleId === next.scheduleId ? next : x)) ?? null)
+                replace((d) => d?.map((x) => (x.scheduleId === next.scheduleId ? next : x)) ?? null)
               }
               session={s}
             />

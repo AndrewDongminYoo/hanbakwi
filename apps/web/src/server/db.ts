@@ -6,7 +6,7 @@ import { seed } from "./seed.ts";
 export type Db = DatabaseSync;
 
 /** The schema has no migrations. Raise this number with every change to it. */
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 const SCHEMA = `
 CREATE TABLE users (
@@ -32,7 +32,7 @@ CREATE TABLE schedules (
   born_male_from INTEGER, born_male_to INTEGER, born_female_from INTEGER, born_female_to INTEGER,
   check_in_secret TEXT NOT NULL DEFAULT (lower(hex(randomblob(32)))),
   started_at INTEGER, rounds INTEGER, arrivals_settled INTEGER NOT NULL DEFAULT 0,
-  revision INTEGER NOT NULL DEFAULT 0
+  revision INTEGER NOT NULL DEFAULT 0, left_at INTEGER, results_announced INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX schedules_start ON schedules (starts_at);
 CREATE TABLE orders (

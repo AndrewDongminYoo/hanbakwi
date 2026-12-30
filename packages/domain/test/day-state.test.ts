@@ -3,11 +3,13 @@ import { test } from "node:test";
 import {
   answered,
   closingConnection,
+  contactsLeft,
   denied,
   EMPTY_DAY,
   failed,
   paused,
   profileLeft,
+  roundLeft,
   type DayAnswer,
   type DayFacts,
   type DayState,
@@ -123,4 +125,49 @@ test("after a pause only an answer to a new request shows the profile", () => {
   assert.ok(left(answered(back, answer(2050)), 2100) > 0);
   // The app asks directly when it comes back, so both times can be the same.
   assert.ok(left(answered(back, answer(2000)), 2100) > 0);
+});
+
+const HOUR = 60 * MINUTE;
+/** The clock of the server differs from the one of the phone, and 1 hour is left. */
+const results = (sent: number, received = sent) => {
+  const data = { at: 5_000_000, connection: null, results: { contactsUntil: 5_000_000 + HOUR } };
+  const { receivedAt, sentAt } = answer(sent, {}, received);
+  return { data: { ...data, revision: 1, round: null }, receivedAt, sentAt };
+};
+
+test("the contacts disappear on time when no other answer arrives", () => {
+  const shown = results(0);
+  assert.equal(contactsLeft(shown, at(0)), HOUR);
+  assert.equal(contactsLeft(shown, at(HOUR - 1)), 1);
+  assert.equal(contactsLeft(shown, at(HOUR)), 0);
+  assert.equal(contactsLeft(shown, at(2 * HOUR)), 0);
+  assert.equal(contactsLeft({ ...shown, data: { ...shown.data, results: null } }, at(0)), 0);
+});
+
+test("a slow answer does not show the contacts longer", () => {
+  const slow = results(0, 8000);
+  // The screen can still have the time from before the answer.
+  assert.equal(contactsLeft(slow, at(0)), HOUR - 8000);
+  assert.equal(contactsLeft(slow, at(HOUR)), 0);
+});
+
+test("the contacts are gone after a sleep that stopped the steady clock", () => {
+  const shown = results(0);
+  assert.equal(contactsLeft(shown, { steady: 100, wall: 1_000_000 + HOUR }), 0);
+  assert.equal(contactsLeft(shown, { steady: 100, wall: 1_000_000 + HOUR - 1 }), 1);
+});
+
+test("the countdown of a round never goes below 0", () => {
+  const shown = answer(0, { round: { remainingMs: 3000 } });
+  assert.deepEqual([roundLeft(shown, at(2999)), roundLeft(shown, at(9000))], [1, 0]);
+  assert.equal(roundLeft(answer(0, { round: null }), at(0)), 0);
+});
+
+test("a clock that went back before the answer does not end the round", () => {
+  const shown = answer(1000, { round: { remainingMs: 10 * MINUTE } }, 1200);
+  // The screen still has the time from before the change, when the clock was 20 minutes fast.
+  const old = { steady: 0, wall: 1_000_000 + 20 * MINUTE };
+  assert.equal(roundLeft(shown, old), 10 * MINUTE - 200);
+  // A later time on the fast clock still counts, because it can come from a sleep.
+  assert.equal(roundLeft(shown, { ...old, steady: 1200 }), 0);
 });

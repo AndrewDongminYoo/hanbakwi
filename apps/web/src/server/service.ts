@@ -29,6 +29,7 @@ import {
   quoteRefund,
   refundPercent,
   regionById,
+  releaseAt,
   restrictionAt,
   rosterSnapshotAt,
   scheduleMatches,
@@ -62,8 +63,9 @@ import {
 } from "@hanbakwi/domain";
 import { deleteExpiredNotes } from "./answers.ts";
 import { hash, type User } from "./auth.ts";
-import { loadDay, settleArrivals } from "./check-in.ts";
+import { loadCheckIn, loadDay, settleArrivals } from "./check-in.ts";
 import { transaction, type Db } from "./db.ts";
+import { announceResults } from "./results.ts";
 
 type Param = number | string | null;
 // node:sqlite rows have no prototype, and React refuses to pass such objects to client components.
@@ -245,10 +247,11 @@ const bookmarkedIds = (db: Db, user: User | null) =>
 
 // --- Settlement ----------------------------------------------------------
 
-/** Confirms or cancels every meetup whose deadline has passed. Runs before each request. */
+/** Does everything whose time has passed, because there is no background job. Runs before each request. */
 export function settle(db: Db, now: number): void {
   settleStates(db, now);
   settleArrivals(db, now);
+  announceResults(db, now);
   deleteExpiredNotes(db, now);
 }
 
@@ -911,7 +914,13 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
     scheduleId
   );
   const matched = submitted ? mutualMatches(picks, user.id) : [];
+  const result = (): MatchSession["result"] => {
+    if (picksOn) return "picks";
+    if (day.startedAt === null) return now >= endsAt ? "none" : "later";
+    return now >= releaseAt(endsAt, day.leftAt) ? "open" : "later";
+  };
   return {
+    checkedIn: loadCheckIn(db, scheduleId, user.id) !== undefined,
     dayOpen: s.state === "confirmed" && now >= s.startsAt - DAY && now < endsAt,
     endsAt,
     people: people.map((p, i) => ({
@@ -923,7 +932,7 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
       seat: i + 1,
     })),
     phase,
-    result: picksOn ? "picks" : now >= endsAt && day.startedAt === null ? "none" : "later",
+    result: result(),
     scheduleId,
     startsAt: s.startsAt,
     submitted,

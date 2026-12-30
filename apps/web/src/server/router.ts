@@ -32,7 +32,7 @@ import { sendOffers } from "./offers.ts";
 import { loadProfile, profileCard, saveProfile } from "./profiles.ts";
 import { createSendPush, type SendPush } from "./push.ts";
 import * as service from "./service.ts";
-import { startRounds, venueView } from "./venue.ts";
+import { confirmExit, startRounds, venueView } from "./venue.ts";
 
 interface Context {
   adminToken: string | null;
@@ -191,6 +191,11 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
         c.sendPush
       );
     },
+  ],
+  [
+    "POST",
+    /^\/admin\/venues\/([\w-]+)\/exit$/,
+    (c) => (requireOperator(c), confirmExit(c.db, id(c), c.clock)),
   ],
   [
     "POST",

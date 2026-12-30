@@ -8,7 +8,6 @@ import {
   failed,
   paused,
   profileLeft,
-  sinceSent,
   type DayAnswer,
   type DayFacts,
   type DayState,
@@ -143,19 +142,25 @@ export function useProfileVisible(state: DayState<DayFacts>, active: boolean): b
   return visible;
 }
 
-/** Milliseconds left of a duration that the server sent, never below 0. */
-export function useLeft(answer: DayAnswer<DayFacts> | null, ms: number | null): number {
+/** Milliseconds that are left of the shown answer. A timer updates them until they are 0. */
+export function useLeft<T extends DayFacts>(
+  answer: DayAnswer<T> | null,
+  leftAt: (answer: DayAnswer<T>, now: Moment) => number
+): number {
   const [now, setNow] = useState(moment);
+  const left = answer ? leftAt(answer, now) : 0;
+  const running = left > 0;
   useEffect(() => {
-    if (ms === null) return;
-    const tick = () => setNow(moment());
-    const clock = setInterval(tick, 500);
-    const subscription = AppState.addEventListener("change", tick);
-    return () => {
-      clearInterval(clock);
-      subscription.remove();
-    };
-  }, [ms]);
-  if (!answer || ms === null) return 0;
-  return Math.max(0, ms - sinceSent(answer, now));
+    if (!answer || !running) return;
+    // The last wait is shorter, so that nothing stays on the screen after the end.
+    const wait = Math.min(500, leftAt(answer, moment()));
+    const timer = setTimeout(() => setNow(moment()), wait);
+    return () => clearTimeout(timer);
+  }, [answer, leftAt, now, running]);
+  useEffect(() => {
+    if (!running) return;
+    const subscription = AppState.addEventListener("change", () => setNow(moment()));
+    return () => subscription.remove();
+  }, [running]);
+  return left;
 }

@@ -57,6 +57,12 @@ export function formatDateTime(at: number): string {
   return `${p.month}월 ${p.day}일 (${p.weekday}) ${clock(p.hour, p.minute)}`;
 }
 
+/** For a time on a day that the screen already shows. */
+export function formatTime(at: number): string {
+  const p = kstParts(at);
+  return clock(p.hour, p.minute);
+}
+
 export function formatDate(at: number): string {
   const p = kstParts(at);
   return `${p.month}월 ${p.day}일 (${p.weekday})`;

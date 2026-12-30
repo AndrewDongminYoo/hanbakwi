@@ -49,8 +49,8 @@ export default async function Page() {
       <h1>운영</h1>
       <h2>오늘의 모임</h2>
       <p className="muted">
-        시작 30분 전부터 끝날 때까지 보여요. 현장 화면에서 체크인 코드를 띄우고 첫 라운드를
-        시작해요.
+        시작 30분 전부터 결과가 공개될 때까지 보여요. 현장 화면에서 체크인 코드를 띄우고, 첫
+        라운드를 시작하고, 모두 나간 것을 확인해요.
       </p>
       {venues.length === 0 && <p className="box">지금 체크인할 수 있는 모임이 없어요.</p>}
       {venues.map((v) => (

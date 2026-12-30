@@ -2,7 +2,9 @@ import {
   contactsLeft,
   formatDateTime,
   formatTime,
+  IMPRESSION_GROUPS,
   IMPRESSIONS,
+  type ImpressionGroup,
   type DayAnswer,
   type DayView,
   type Relation,
@@ -23,6 +25,11 @@ const GROUPS: ReadonlyArray<{ relation: Relation; title: string }> = [
   { relation: "none", title: "함께 이야기한 분" },
 ];
 
+const RECEIVED: Record<ImpressionGroup, string> = {
+  charm: "상대가 꼽은 매력",
+  look: "상대가 남긴 첫인상",
+};
+
 /** Who chose whom, and the contacts while they can be shown. */
 export function Results({ answer, results }: { answer: DayAnswer<DayView>; results: Results }) {
   // The phone hides the contacts itself, because the next answer can be missing.
@@ -32,7 +39,7 @@ export function Results({ answer, results }: { answer: DayAnswer<DayView>; resul
   return (
     <>
       {!contactsShown && people.some((p) => p.relation === "both") && (
-        <T>연락처를 볼 수 있는 24시간이 지났어요. 받은 첫인상은 계속 볼 수 있어요.</T>
+        <T>연락처를 볼 수 있는 24시간이 지났어요. 받은 첫인상과 매력은 계속 볼 수 있어요.</T>
       )}
       {GROUPS.map(({ relation, title }) => {
         const group = people.filter((p) => p.relation === relation);
@@ -70,7 +77,10 @@ function PersonRow({
 }) {
   const [open, setOpen] = useState(p.relation === "both");
   const note = day.notes.find((n) => n.id === p.id);
-  const impressions = IMPRESSIONS.filter((i) => p.impressions.includes(i.id));
+  const received = IMPRESSION_GROUPS.map(({ id }) => ({
+    id,
+    phrases: IMPRESSIONS.filter((i) => i.group === id && p.impressions.includes(i.id)),
+  })).filter((g) => g.phrases.length > 0);
   return (
     <View style={{ gap: 8 }}>
       <Pressable
@@ -100,18 +110,19 @@ function PersonRow({
       {day.sent.some((c) => c.id === p.id) && <T tone="accent">답을 보냈어요</T>}
       {open && (
         <>
-          <T tone="strong">상대가 남긴 첫인상</T>
-          {impressions.length > 0 ? (
-            <View style={styles.wrap}>
-              {impressions.map((i) => (
-                <View key={i.id} style={styles.chip}>
-                  <T>{i.text}</T>
-                </View>
-              ))}
+          {received.map(({ id, phrases }) => (
+            <View key={id} style={{ gap: 8 }}>
+              <T tone="strong">{RECEIVED[id]}</T>
+              <View style={styles.wrap}>
+                {phrases.map((i) => (
+                  <View key={i.id} style={styles.chip}>
+                    <T>{i.text}</T>
+                  </View>
+                ))}
+              </View>
             </View>
-          ) : (
-            <T tone="muted">남긴 첫인상이 없어요.</T>
-          )}
+          ))}
+          {received.length === 0 && <T tone="muted">남긴 첫인상과 매력이 없어요.</T>}
           {note && (
             <>
               <T tone="strong">내 메모</T>

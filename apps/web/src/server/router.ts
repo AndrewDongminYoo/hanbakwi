@@ -31,6 +31,7 @@ import type { Db } from "./db.ts";
 import { sendOffers } from "./offers.ts";
 import { loadProfile, profileCard, saveProfile } from "./profiles.ts";
 import { createSendPush, type SendPush } from "./push.ts";
+import { loadReport } from "./report.ts";
 import * as service from "./service.ts";
 import { confirmExit, startRounds, venueView } from "./venue.ts";
 
@@ -147,6 +148,7 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ],
   ["GET", /^\/bookmarks$/, (c) => service.listBookmarks(c.db, member(c), c.now)],
   ["GET", /^\/days\/([\w-]+)$/, (c) => dayView(c.db, member(c), id(c), c.clock())],
+  ["GET", /^\/days\/([\w-]+)\/report$/, (c) => loadReport(c.db, member(c), id(c), c.clock())],
   ["GET", /^\/home$/, (c) => service.home(c.db, c.user, c.now)],
   ["GET", /^\/matches$/, (c) => service.listMatches(c.db, member(c), c.now)],
   ["GET", /^\/me$/, (c) => (c.user ? service.me(c.db, c.user, c.now) : null)],
@@ -160,6 +162,7 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ["GET", /^\/profile$/, (c) => loadProfile(c.db, member(c).id)],
   ["GET", /^\/profiles\/([\w-]+)$/, (c) => profileCard(c.db, member(c), id(c))],
   ["GET", /^\/recommendations$/, (c) => service.recommendations(c.db, c.user, c.now)],
+  ["GET", /^\/report$/, (c) => loadReport(c.db, member(c), null, c.clock())],
   ["GET", /^\/reviews$/, (c) => service.listReviews(c.db)],
   [
     "GET",

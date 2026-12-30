@@ -445,7 +445,7 @@ test("one tester alone sees a mutual choice and a one-sided one", async () => {
   assert.deepEqual(
     people?.map((p) => [p.number, p.relation, p.impressions, p.contact !== null]),
     [
-      [1, "both", ["comfortable"], true],
+      [1, "both", ["looks", "comfortable"], true],
       [2, "me", [], false],
     ]
   );

@@ -88,8 +88,29 @@ export const paused = <T extends DayFacts>(state: DayState<T>, at: Moment): DayS
 
 /** The time since the request of the shown answer was sent. */
 export function sinceSent(answer: DayAnswer<DayFacts>, now: Moment): number {
-  // The time of the screen can be older than the answer.
-  return Math.max(elapsed(answer.sentAt, now), elapsed(answer.sentAt, answer.receivedAt));
+  const { receivedAt, sentAt } = answer;
+  const received = elapsed(sentAt, receivedAt);
+  // The time of the screen can be older than the answer. Its wall clock then says
+  // nothing, because somebody can have changed the clock since.
+  return later(receivedAt, now) ? received : Math.max(received, elapsed(sentAt, now));
+}
+
+/** Milliseconds until the round is over. 0 without a round. */
+export function roundLeft(answer: DayAnswer<DayFacts>, now: Moment): number {
+  const { round } = answer.data;
+  return round ? Math.max(0, round.remainingMs - sinceSent(answer, now)) : 0;
+}
+
+/**
+ * Milliseconds until the contacts of the mutual choices must disappear, also
+ * without a network. 0 hides them.
+ */
+export function contactsLeft(
+  answer: DayAnswer<DayFacts & { results: { contactsUntil: number } | null }>,
+  now: Moment
+): number {
+  const { at, results } = answer.data;
+  return results ? Math.max(0, results.contactsUntil - at - sinceSent(answer, now)) : 0;
 }
 
 /** Milliseconds until the profile of the partner must disappear. 0 hides it. */

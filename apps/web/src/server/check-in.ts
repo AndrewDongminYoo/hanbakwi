@@ -21,6 +21,7 @@ import { answerState } from "./answers.ts";
 import type { User } from "./auth.ts";
 import { connectionState } from "./connections.ts";
 import { transaction, type Db } from "./db.ts";
+import { resultsOf } from "./results.ts";
 import { all, one, run } from "./service.ts";
 
 const MAX_FAILURES = 5;
@@ -30,6 +31,8 @@ const FAILURE_WINDOW = 5 * 60_000;
 export interface Day {
   durationMinutes: number;
   id: string;
+  /** When the operator confirmed that everybody left. */
+  leftAt: number | null;
   programId: ProgramId;
   revision: number;
   rounds: number | null;
@@ -42,7 +45,7 @@ export interface Day {
 }
 
 export const DAY_SQL = `SELECT s.id, s.starts_at AS startsAt, s.state, s.venue, s.check_in_secret AS secret,
-  s.started_at AS startedAt, s.rounds, s.revision, m.title, m.program_id AS programId, m.duration_minutes AS durationMinutes
+  s.started_at AS startedAt, s.left_at AS leftAt, s.rounds, s.revision, m.title, m.program_id AS programId, m.duration_minutes AS durationMinutes
   FROM schedules s JOIN meetups m ON m.id = s.meetup_id`;
 
 export function loadDay(db: Db, id: string): Day {
@@ -236,6 +239,7 @@ export function dayView(db: Db, user: User, scheduleId: string, now: number): Da
     number: mine?.number ?? null,
     opensAt: day.startsAt - CHECK_IN_OPENS_MS,
     phase: phase(),
+    results: resultsOf(db, user, day, now),
     // Both only grow. The own one counts changes that nobody else may notice.
     revision: day.revision + (mine?.revision ?? 0),
     round,

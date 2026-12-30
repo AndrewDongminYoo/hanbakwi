@@ -1,4 +1,4 @@
-import type { AnswerInput } from "./answers.ts";
+import type { AnswerInput, ImpressionId, Relation } from "./answers.ts";
 import type { BlockReason, Payment, Refund } from "./booking.ts";
 import type { PickPhase } from "./matching.ts";
 import type { Restriction } from "./penalties.ts";
@@ -134,11 +134,12 @@ export interface MatchSession {
   phase: PickPhase;
   /** The screen for the check-in and the rounds is useful, from 24 hours before the start. */
   dayOpen: boolean;
+  checkedIn: boolean;
   /**
-   * Only a program without rounds has picks. The others get their result later,
-   * or none when nobody started the rounds.
+   * Only a program without rounds has picks. The others have a result that is open from the
+   * release on, or none when nobody started the rounds.
    */
-  result: "later" | "none" | "picks";
+  result: "later" | "none" | "open" | "picks";
   submitted: boolean;
   people: MatchPerson[];
 }
@@ -248,6 +249,8 @@ export interface DayView {
    * before the start and the check-in, and from the release on.
    */
   answers: {
+    /** The operator confirmed that everybody left, so `until` does not change any more. */
+    confirmed: boolean;
     leftMs: number;
     /** The release. */
     until: number;
@@ -261,6 +264,29 @@ export interface DayView {
    * after the release, so that the member learns that an answer arrived whose response was lost.
    */
   sent: Array<{ id: string; number: number; round: number }>;
+  /**
+   * Null before the release, without a start, in a program without rounds, and for a member who
+   * did not check in.
+   */
+  results: {
+    contactsOpen: boolean;
+    /** The release + 24 hours. */
+    contactsUntil: number;
+    /** The conversations of the member, by round. The ID is the one of the connection. */
+    people: Array<{
+      birthBand: string;
+      /** Only for a mutual choice while `contactsOpen`. */
+      contact: { name: string; phone: string } | null;
+      id: string;
+      /** What the other person gave to the member. */
+      impressions: ImpressionId[];
+      jobGroup: string;
+      metAt: number;
+      number: number;
+      relation: Relation;
+      round: number;
+    }>;
+  } | null;
   /** Grows with every change of this day that the member can see. */
   revision: number;
   /** The value of the own QR code. */
@@ -300,6 +326,8 @@ export interface VenueView extends VenueItem {
   /** What a start at this moment gives. Null after the start and in a program without rounds. */
   plan: { endsAt: number; rounds: number } | null;
   round: { current: number; remainingMs: number; total: number } | null;
+  /** Only after the last round. The server decides, because the clock at the venue can be wrong. */
+  exit: { canConfirm: boolean; confirmed: boolean; released: boolean; releaseAt: number } | null;
 }
 
 export class ApiError extends Error {
@@ -376,6 +404,8 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
       call<OrderView>("POST", `/orders/${id}/change`, expected),
     checkIn: (scheduleId: string, code: string) =>
       call<DayView>("POST", `/days/${scheduleId}/check-in`, { code }, DAY_TIMEOUT),
+    confirmExit: (scheduleId: string) =>
+      call<VenueView>("POST", `/admin/venues/${scheduleId}/exit`, {}, DAY_TIMEOUT),
     connect: (scheduleId: string, input: ConnectInput) =>
       call<DayView>("POST", `/days/${scheduleId}/connections`, input, DAY_TIMEOUT),
     createOrder: (input: {

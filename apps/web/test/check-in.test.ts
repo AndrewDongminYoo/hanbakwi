@@ -456,8 +456,10 @@ test("the ready sample meetup can be tried at once, with 3 rounds for two tester
   });
   const profile = alone.data.connection?.profile;
   assert.ok(profile?.introduction && profile.idealType);
-  a.clock.now = START + 90 * MINUTE;
-  assert.deepEqual(listVenues(a.db, a.clock.now), []);
+  // The rounds end at 60 minutes, and nobody confirms the exit.
+  const listed = (now: number) => listVenues(a.db, now).map((v) => v.scheduleId);
+  assert.deepEqual(listed(START + 120 * MINUTE - 1), [id]);
+  assert.deepEqual(listed(START + 120 * MINUTE), []);
 });
 
 test("nobody can buy a seat after the start, also when the request is older", async () => {

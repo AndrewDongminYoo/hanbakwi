@@ -18,7 +18,12 @@ export const MAX_IMPRESSIONS = 3;
 export const NOTE_LIMIT = 200;
 /** How long a note is kept after the end of the meetup. */
 export const NOTE_KEEP_MS = 30 * DAY;
+/** The time between the confirmation that everybody left and the release. */
 export const RELEASE_MS = 10 * 60_000;
+/** The time between the end of the meetup and the release when nobody confirms. */
+export const AUTO_RELEASE_MS = 60 * 60_000;
+/** How long the contact of a mutual choice is shown after the release. */
+export const CONTACT_MS = DAY;
 
 const CHOICES = ["neverMet", "no", "yes"] as const;
 export type Choice = (typeof CHOICES)[number];
@@ -30,7 +35,21 @@ export interface AnswerInput {
 }
 
 /** From this time results can be shown, so nobody can answer any more. */
-export const releaseAt = (endsAt: number): number => endsAt + RELEASE_MS;
+export const releaseAt = (endsAt: number, leftAt: number | null): number =>
+  leftAt === null ? endsAt + AUTO_RELEASE_MS : leftAt + RELEASE_MS;
+
+/** Who chose whom, seen by one of the two people. */
+export type Relation = "both" | "me" | "none" | "them";
+
+/**
+ * No answer looks the same as "no", and nobody learns that the other person
+ * answered "neverMet". Null: the member did not have this conversation.
+ */
+export function relationOf(mine: Choice | null, theirs: Choice | null): Relation | null {
+  if (mine === "neverMet") return null;
+  if (mine === "yes") return theirs === "yes" ? "both" : "me";
+  return theirs === "yes" ? "them" : "none";
+}
 
 /**
  * The server sends these codes only after it looked for an earlier answer, or

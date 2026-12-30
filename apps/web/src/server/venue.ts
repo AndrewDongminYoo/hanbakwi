@@ -1,11 +1,14 @@
 import {
   ApiError,
+  AUTO_RELEASE_MS,
   CHECK_IN_OPENS_MS,
   checkInOpen,
   CODE_MS,
   GENDERS,
   hasRounds,
   meetupEnd,
+  RELEASE_MS,
+  releaseAt,
   ROUND_MS,
   roundAt,
   type Gender,
@@ -17,14 +20,20 @@ import { addCheckIn, checkInCode, DAY_SQL, loadDay, raiseRevision, type Day } fr
 import { transaction, type Db } from "./db.ts";
 import { all, run } from "./service.ts";
 
-/** Confirmed meetups from the opening of the check-in until their end. */
+/** When the results open, or null without started rounds. */
+const releaseOf = (day: Day): number | null =>
+  hasRounds(day.programId) && day.startedAt !== null ? releaseAt(meetupEnd(day), day.leftAt) : null;
+
+/** Confirmed meetups from the opening of the check-in until the release, or the end without one. */
 export function listVenues(db: Db, now: number): VenueItem[] {
   return all<Day>(
     db,
-    `${DAY_SQL} WHERE s.state = 'confirmed' AND s.arrivals_settled = 0 AND s.starts_at <= ? ORDER BY s.starts_at, s.id`,
+    `${DAY_SQL} WHERE s.state = 'confirmed' AND s.starts_at <= ?
+    AND (s.arrivals_settled = 0 OR (s.started_at IS NOT NULL AND s.results_announced = 0))
+    ORDER BY s.starts_at, s.id`,
     now + CHECK_IN_OPENS_MS
   )
-    .filter((day) => now < meetupEnd(day))
+    .filter((day) => now < (releaseOf(day) ?? meetupEnd(day)))
     .map((day) => ({ scheduleId: day.id, startsAt: day.startsAt, title: day.title }));
 }
 
@@ -56,6 +65,18 @@ function loadVenue(db: Db, scheduleId: string): Day {
   return day;
 }
 
+function exitState(day: Day, now: number): VenueView["exit"] {
+  const [endsAt, release] = [meetupEnd(day), releaseOf(day)];
+  if (release === null || now < endsAt) return null;
+  return {
+    // A later confirmation could not make the release earlier.
+    canConfirm: day.leftAt === null && now < endsAt + AUTO_RELEASE_MS - RELEASE_MS,
+    confirmed: day.leftAt !== null,
+    releaseAt: release,
+    released: now >= release,
+  };
+}
+
 /** Guests can see this screen, so it has no names. */
 export function venueView(db: Db, scheduleId: string, now: number): VenueView {
   const day = loadVenue(db, scheduleId);
@@ -76,6 +97,7 @@ export function venueView(db: Db, scheduleId: string, now: number): VenueView {
     codeEndsInMs: open ? Math.min(change, endsAt - now) : change,
     ended: now >= endsAt,
     endsAt,
+    exit: exitState(day, now),
     hasRounds: hasRounds(day.programId),
     paid,
     plan: waiting ? { endsAt: now + rounds * ROUND_MS, rounds } : null,
@@ -113,6 +135,25 @@ export function startRounds(db: Db, scheduleId: string, clock: () => number): Ve
         plan.rounds,
         scheduleId
       );
+      raiseRevision(db, scheduleId);
+    }
+    return venueView(db, scheduleId, now);
+  });
+}
+
+/** Opens the results 10 minutes later. A second confirmation changes nothing and returns the first one. */
+export function confirmExit(db: Db, scheduleId: string, clock: () => number): VenueView {
+  return transaction(db, () => {
+    const now = clock();
+    const day = loadVenue(db, scheduleId);
+    if (day.leftAt === null) {
+      if (!exitState(day, now)?.canConfirm)
+        throw new ApiError(
+          409,
+          "cannotConfirm",
+          "마지막 라운드가 끝난 뒤 50분 안에만 퇴장을 확인할 수 있어요."
+        );
+      run(db, "UPDATE schedules SET left_at = ? WHERE id = ?", now, scheduleId);
       raiseRevision(db, scheduleId);
     }
     return venueView(db, scheduleId, now);

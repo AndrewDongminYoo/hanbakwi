@@ -70,7 +70,7 @@ export function addSampleAnswer(
   );
 }
 
-/** Saves the one answer of a member. Nothing tells the other person about it. */
+/** Saves the one answer of a member. Nothing tells the other person about it before the release. */
 export function sendAnswer(
   db: Db,
   user: User,
@@ -100,7 +100,8 @@ export function sendAnswer(
     if (day.startedAt === null || now < connectionEnd(c, day.startedAt))
       throw refuse("stillTalking", "대화가 끝난 뒤에 답할 수 있어요.");
     const endsAt = meetupEnd(day);
-    if (now >= releaseAt(endsAt)) throw refuse("answersClosed", "답할 수 있는 시간이 끝났어요.");
+    if (now >= releaseAt(endsAt, day.leftAt))
+      throw refuse("answersClosed", "답할 수 있는 시간이 끝났어요.");
     addAnswer(db, connectionId, user.id, input);
     const note = cleanText(input.note);
     if (note)
@@ -141,8 +142,8 @@ export function deleteNote(
   });
 }
 
-/** The number of the other person in a connection `c`. The parameter is the ID of the member. */
-const PARTNER_SQL = `JOIN check_ins p ON p.schedule_id = c.schedule_id
+/** The check-in `p` of the other person in a connection `c`. The parameter is the ID of the member. */
+export const PARTNER_SQL = `JOIN check_ins p ON p.schedule_id = c.schedule_id
   AND p.user_id = CASE WHEN c.man_id = ? THEN c.woman_id ELSE c.man_id END`;
 
 /** The part of the day view about answers. It has only what the member did, and no choice. */
@@ -182,13 +183,17 @@ export function answerState(
     .filter((c) => c.answered === 1)
     .map(({ id, number, round }) => ({ id, number, round }));
   const { startedAt } = day;
-  const until = releaseAt(meetupEnd(day));
+  const until = releaseAt(meetupEnd(day), day.leftAt);
   if (startedAt === null || now >= until || !loadCheckIn(db, day.id, user.id))
     return { answers: null, notes, sent };
   const talks = own
     .filter((c) => now >= connectionEnd(c, startedAt))
     .map(({ answered, id, number, round }) => ({ answered: answered === 1, id, number, round }));
-  return { answers: { leftMs: until - now, talks, until }, notes, sent };
+  return {
+    answers: { confirmed: day.leftAt !== null, leftMs: until - now, talks, until },
+    notes,
+    sent,
+  };
 }
 
 /** Looks first, so that a request without an expired note writes nothing. */

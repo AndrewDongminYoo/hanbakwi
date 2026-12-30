@@ -1,33 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NOTE_KEEP_MS, RELEASE_MS, type AnswerInput, type DayView } from "@hanbakwi/domain";
-import { checkInCode } from "../src/server/check-in.ts";
+import { AUTO_RELEASE_MS, NOTE_KEEP_MS, type DayView } from "@hanbakwi/domain";
 import { handle } from "../src/server/router.ts";
-import { app, START } from "./app.ts";
+import { START } from "./app.ts";
 import {
+  anonymous,
+  answer,
   code,
+  END,
   idOf,
   MINUTE,
-  PASSWORD,
+  NEVER,
+  NOTE,
+  ready,
   ROUND,
   running,
-  start,
+  talked,
   venue,
+  YES,
   type Answer,
   type Person,
+  type Running,
 } from "./meetup.ts";
 
-type Running = Awaited<ReturnType<typeof running>>;
+const RELEASE = END + AUTO_RELEASE_MS;
 
-const NOTE = "비밀 메모예요";
-const YES: AnswerInput = { choice: "yes", impressions: ["humor"], note: NOTE };
-const NEVER: AnswerInput = { choice: "neverMet", impressions: [], note: "" };
-/** The end of a meetup with 3 people of each gender. */
-const END = START + 3 * ROUND;
-const RELEASE = END + RELEASE_MS;
-
-const answer = (r: Running, p: Person, id: string, body: unknown = YES) =>
-  r.a.call<Answer>("POST", `/days/day/connections/${id}/answer`, p.token, body);
 const remove = (r: Running, p: Person, id: string) =>
   r.a.call<Answer>("DELETE", `/days/day/notes/${id}`, p.token);
 const rows = (r: Running, table: "answers" | "notes") =>
@@ -36,14 +33,6 @@ const rows = (r: Running, table: "answers" | "notes") =>
     .all()
     .map((row) => ({ ...row }));
 const talksOf = (day: DayView) => day.answers?.talks.map((t) => [t.round, t.number, t.answered]);
-
-/** A meetup in which the first man and the first woman ended their conversation. */
-async function talked() {
-  const r = await running();
-  const id = idOf((await r.connect(r.man(1), { number: 1 })).data);
-  await r.act(r.man(1), id, "end");
-  return { id, man: r.man(1), r, woman: r.woman(1) };
-}
 
 test("both people answer separately when a conversation is over", async () => {
   const { id, man, r, woman } = await talked();
@@ -340,8 +329,6 @@ test("a wrong mark cancels the answers and gives no hint about them", async () =
     const response = await r.act(woman, id, "wrong");
     return { id, man, r, response, woman };
   };
-  const anonymous = (value: unknown) =>
-    JSON.stringify(value).replace(/[0-9a-f]{32}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "id");
   const [{ id, man, r, response, woman }, silent] = [await marked(true), await marked(false)];
   assert.equal(response.status, 200);
   assert.equal(anonymous(response.data), anonymous(silent.response.data));
@@ -368,43 +355,6 @@ test("the database keeps one answer and one note of an author for a connection",
     /UNIQUE/
   );
 });
-
-/** One man alone in the sample meetup, during the first round. */
-async function ready() {
-  const a = app();
-  const token = await a.join(1);
-  const id = (await a.me(token)).id;
-  a.db
-    .prepare(
-      `INSERT INTO orders (id, user_id, schedule_id, price, coupon_discount, credit_used, cash, created_at)
-      VALUES ('ready', ?, 'ready', 0, 0, 0, 0, 0)`
-    )
-    .run(id);
-  a.clock.now = START + 30 * MINUTE;
-  const cookie = await a.operator(PASSWORD);
-  const secret = a.db
-    .prepare("SELECT check_in_secret AS s FROM schedules WHERE id = 'ready'")
-    .get();
-  await a.call("POST", "/days/ready/check-in", token, {
-    code: checkInCode(String(secret?.s), a.clock.now),
-  });
-  assert.equal((await start(a, cookie, "ready")).status, 200);
-  const day = async () => (await a.call<DayView>("GET", "/days/ready", token)).data;
-  const connect = async (number: number) => {
-    const { connect: state, round } = await day();
-    return a.call<Answer>("POST", "/days/ready/connections", token, {
-      last: state?.last ?? null,
-      round: round?.current,
-      target: { number },
-    });
-  };
-  const saved = (connection: string) =>
-    a.db
-      .prepare("SELECT choice, impressions FROM answers WHERE connection_id = ?")
-      .all(connection)
-      .map((row) => ({ ...row }));
-  return { a, connect, day, saved, token };
-}
 
 test("a sample person answers by the number when the connection is made", async () => {
   const s = await ready();

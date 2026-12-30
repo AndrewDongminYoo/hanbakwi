@@ -6,6 +6,7 @@ import {
   MAX_IMPRESSIONS,
   NOTE_LIMIT,
   provesNotSaved,
+  relationOf,
   releaseAt,
   TOPICS,
   topicsFor,
@@ -53,8 +54,18 @@ test("only a refusal of the answer itself proves that nothing was saved", () => 
     assert.equal(provesNotSaved(code), false, code);
 });
 
-test("the release is 10 minutes after the end", () => {
-  assert.equal(releaseAt(0), 600_000);
+test("the release is 10 minutes after the exit, or 1 hour after the end", () => {
+  assert.equal(releaseAt(0, null), 3_600_000);
+  assert.equal(releaseAt(0, 5), 600_005);
+});
+
+test("only yes counts as chosen, and neverMet removes the conversation", () => {
+  const answers = ["yes", "no", "neverMet", null] as const;
+  const seen = (mine: (typeof answers)[number]) => answers.map((a) => relationOf(mine, a));
+  assert.deepEqual(seen("yes"), ["both", "me", "me", "me"]);
+  assert.deepEqual(seen("no"), ["them", "none", "none", "none"]);
+  assert.deepEqual(seen(null), ["them", "none", "none", "none"]);
+  assert.deepEqual(seen("neverMet"), [null, null, null, null]);
 });
 
 test("4 rounds show each topic once, and then they repeat", () => {

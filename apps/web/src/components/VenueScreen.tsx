@@ -29,8 +29,8 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [now, setNow] = useState(moment);
   const [error, setError] = useState<string | null>(null);
-  const [startError, setStartError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<"exit" | "start" | null>(null);
   const [busy, setBusy] = useState(false);
   const latest = useRef(0);
 
@@ -93,19 +93,24 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
   const code = codeLeft > 0 ? view.code : null;
   const roundLeft = (view.round?.remainingMs ?? 0) - passed;
 
-  async function start() {
+  const ask = (what: "exit" | "start") => {
+    setActionError(null);
+    setConfirming(what);
+  };
+
+  async function send(request: () => Promise<VenueView>) {
     setBusy(true);
-    setStartError(null);
+    setActionError(null);
     try {
       const sentAt = moment();
-      const view = await api.startRounds(scheduleId);
+      const view = await request();
       // This is newer than every poll that was sent before it arrived.
       latest.current += 1;
       setAnswer({ sentAt, view });
       setNow(moment());
-      setConfirming(false);
+      setConfirming(null);
     } catch (e) {
-      setStartError(errorMessage(e));
+      setActionError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -169,10 +174,7 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
             <button
               className="button wide"
               disabled={!view.canStart}
-              onClick={() => {
-                setStartError(null);
-                setConfirming(true);
-              }}
+              onClick={() => ask("start")}
               type="button"
             >
               첫 라운드 시작
@@ -188,24 +190,71 @@ export function VenueScreen({ scheduleId }: { scheduleId: string }) {
           <p className="muted">이 모임은 라운드 없이 진행해요. 체크인 코드를 꼭 띄워 주세요.</p>
         )}
         {view.ended && <p>모임이 끝났어요.</p>}
+        {view.exit && <Exit exit={view.exit} onConfirm={() => ask("exit")} />}
       </section>
-      {confirming && view.plan && (
-        <Sheet onClose={() => setConfirming(false)} title="첫 라운드를 시작할까요?">
+      {confirming === "start" && view.plan && (
+        <Sheet onClose={() => setConfirming(null)} title="첫 라운드를 시작할까요?">
           <p>
             지금 남성 {view.present.male}명, 여성 {view.present.female}명이 왔어요. 10분씩{" "}
             {view.plan.rounds}라운드를 진행하고 {formatDateTime(view.plan.endsAt)}에 끝나요.
           </p>
           <p className="muted">시작한 뒤에는 멈추거나 되돌릴 수 없어요.</p>
-          {startError && (
+          {actionError && (
             <p className="warn" role="alert">
-              {startError}
+              {actionError}
             </p>
           )}
-          <button className="button wide" disabled={busy} onClick={start} type="button">
+          <button
+            className="button wide"
+            disabled={busy}
+            onClick={() => void send(() => api.startRounds(scheduleId))}
+            type="button"
+          >
             시작하기
           </button>
         </Sheet>
       )}
+      {confirming === "exit" && view.exit?.canConfirm && (
+        <Sheet onClose={() => setConfirming(null)} title="모두 퇴장했나요?">
+          <p>
+            10분 뒤에 결과와 서로 고른 분의 연락처가 공개되고, 답변도 마감돼요. 되돌릴 수 없어요.
+          </p>
+          {actionError && (
+            <p className="warn" role="alert">
+              {actionError}
+            </p>
+          )}
+          <button
+            className="button wide"
+            disabled={busy}
+            onClick={() => void send(() => api.confirmExit(scheduleId))}
+            type="button"
+          >
+            퇴장 완료
+          </button>
+        </Sheet>
+      )}
     </div>
+  );
+}
+
+function Exit({
+  exit,
+  onConfirm,
+}: {
+  exit: NonNullable<VenueView["exit"]>;
+  onConfirm: () => void;
+}) {
+  const at = formatDateTime(exit.releaseAt);
+  if (exit.released) return <p>결과가 공개됐어요.</p>;
+  if (exit.confirmed) return <p>퇴장을 확인했어요. {at}에 결과가 공개돼요.</p>;
+  if (!exit.canConfirm) return <p>{at}에 결과가 공개돼요.</p>;
+  return (
+    <>
+      <p>모두 나간 것을 확인하면 눌러 주세요. 누르지 않으면 {at}에 결과가 공개돼요.</p>
+      <button className="button wide" onClick={onConfirm} type="button">
+        모두 퇴장했어요
+      </button>
+    </>
   );
 }

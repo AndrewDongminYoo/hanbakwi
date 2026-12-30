@@ -1,4 +1,4 @@
-import { formatDateTime } from "@hanbakwi/domain";
+import { formatDateTime, type MatchSession } from "@hanbakwi/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty } from "@/components/Empty";
@@ -12,6 +12,20 @@ const TABS = [
   ["ongoing", "진행 중 모임"],
   ["past", "지난 모임"],
 ] as const;
+
+function resultText(s: MatchSession): string {
+  if (s.result === "none") return "모임이 시작되지 않아서 결과가 없어요.";
+  if (s.result === "picks") {
+    if (s.submitted) return "선택을 보냈어요. 앱에서 결과를 확인해 주세요.";
+    return s.phase === "open"
+      ? `${formatDateTime(s.endsAt + 86_400_000)}까지 앱에서 고를 수 있어요.`
+      : "선택 기간이 끝났어요.";
+  }
+  if (!s.checkedIn) return "참여한 대화가 없어서 결과가 없어요.";
+  return s.result === "open"
+    ? "결과가 공개됐어요. 앱에서 확인해 주세요."
+    : "운영자가 퇴장을 확인하고 10분이 지나면 앱에서 결과를 볼 수 있어요. 확인이 없으면 마지막 라운드가 끝나고 1시간 뒤에 공개돼요.";
+}
 
 export default async function Page({ searchParams }: PageProps<"/matching">) {
   const raw = (await searchParams).tab;
@@ -40,9 +54,7 @@ export default async function Page({ searchParams }: PageProps<"/matching">) {
         </p>
       )}
       {tab === "past" && (
-        <p className="demo">
-          저녁 식탁 모임의 상대를 고르고 결과를 확인하는 일은 앱에서 할 수 있어요.
-        </p>
+        <p className="demo">상대를 고르고 결과를 확인하는 일은 앱에서 할 수 있어요.</p>
       )}
       {sessions.length === 0 && (
         <Empty
@@ -59,19 +71,7 @@ export default async function Page({ searchParams }: PageProps<"/matching">) {
         <article className="box" key={s.scheduleId}>
           <strong>{s.title}</strong>
           <p className="muted">{formatDateTime(s.startsAt)}</p>
-          {tab === "past" && (
-            <p>
-              {s.result !== "picks"
-                ? s.result === "none"
-                  ? "모임이 시작되지 않아서 결과가 없어요."
-                  : "결과는 준비 중이에요."
-                : s.submitted
-                  ? "선택을 보냈어요. 앱에서 결과를 확인해 주세요."
-                  : s.phase === "open"
-                    ? `${formatDateTime(s.endsAt + 86_400_000)}까지 앱에서 고를 수 있어요.`
-                    : "선택 기간이 끝났어요."}
-            </p>
-          )}
+          {tab === "past" && <p>{resultText(s)}</p>}
         </article>
       ))}
     </div>

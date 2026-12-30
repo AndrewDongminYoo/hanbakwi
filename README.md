@@ -63,12 +63,14 @@ It starts 30 minutes after the data was created, with four sample people whom th
 During a round, scan the personal QR code of the other person or type their number.
 Both then see the profile of the other until the round ends, somebody ends the conversation, or somebody marks the number as wrong.
 While they are connected, both see the same three topics.
-After each conversation, open "답하기" on the day screen and send a choice, first impressions and a private note.
+After each conversation, open "답하기" on the day screen and send a choice, phrases about the first impression ("첫인상") and the charm ("매력"), and a private note.
+Men and women have separate lists of phrases, and the list depends on the person whom the answer is about.
 Nobody can answer after the results open, and a note is deleted 30 days after the end.
 One tester can type the number of a sample person.
-A sample person with an odd number chooses the member, and one with an even number does not.
+A sample person with an odd number chooses the member and gives one phrase of each group, and one with an even number does not.
 After the last round, confirm the exit on the venue screen and wait 10 minutes.
 The day screen then shows who chose whom, the impressions that you received, and for 24 hours the contact of a mutual choice.
+From there, "이번 모임 보고서 보기" opens a report that adds up the received phrases, and "나의 매력 보고서" in the "마이" tab does the same for all meetups.
 
 An old database stops the server with a message that names `reset-data`.
 
@@ -111,7 +113,7 @@ pnpm build
 | Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back. |
 | Profile         | App only. The introduction (300 characters) and the ideal type (100) are visible only while connected, not in the results.  |
 | Check-in        | App only, from 30 minutes before the start. The code changes every 30 seconds, and 5 wrong codes block for 5 minutes.       |
-| Answer          | App only, until the results open. One choice, up to 3 impressions and a private note for each conversation.                 |
+| Answer          | App only, until the results open. One choice, up to 3 phrases of each group and a private note for each conversation.       |
 | Matching        | App only. Contacts only if mutual. Rounds: results after the exit, contacts for 24 hours. Evening: picks after the end.     |
 
 These values were chosen for the demo: at most 3 picks and a 24-hour pick window for the evening program, 3 wrong typed numbers before only a scan connects, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.

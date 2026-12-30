@@ -134,7 +134,16 @@ function Day({ scheduleId }: { scheduleId: string }) {
           ) : day.checkedInAt === null ? (
             <T>참여한 대화가 없어서 결과가 없어요.</T>
           ) : day.results ? (
-            <Results answer={state.answer} results={day.results} />
+            <>
+              <Results answer={state.answer} results={day.results} />
+              {day.results.people.length > 0 && (
+                <Button
+                  label="이번 모임 보고서 보기"
+                  light
+                  onPress={() => router.push({ params: { scheduleId }, pathname: "/report" })}
+                />
+              )}
+            </>
           ) : (
             day.answers && (
               <T>

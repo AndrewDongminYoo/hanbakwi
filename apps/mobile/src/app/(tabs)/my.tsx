@@ -84,6 +84,7 @@ function Profile() {
       )}
       <View>
         <NavRow href="/profile" label="내 프로필" note="자기소개, 이상형" />
+        <NavRow href="/report" label="나의 매력 보고서" note="받은 첫인상과 매력" />
         <NavRow href="/orders" label="내 신청" note="신청, 취소, 환불" />
         <NavRow href="/bookmarks" label="찜한 모임" />
         <NavRow href="/waitlist" label="대기 등록" />

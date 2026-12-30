@@ -3,9 +3,11 @@ import {
   ApiError,
   cleanText,
   formatDateTime,
-  IMPRESSIONS,
+  IMPRESSION_GROUPS,
+  impressionsAbout,
   MAX_IMPRESSIONS,
   NOTE_LIMIT,
+  oppositeGender,
   profileLength,
   provesNotSaved,
   type AnswerInput,
@@ -155,17 +157,18 @@ function OpenTalk({
   /** Kept until the server says that nothing was saved. Until then only the same input can be sent. */
   const [sent, setSent] = useState<AnswerInput | null>(null);
   const locked = sent !== null;
+  const about = oppositeGender(day.gender);
   const input: AnswerInput | null =
     choice &&
     (choice === "neverMet"
       ? { choice, impressions: [], note: "" }
       : { choice, impressions, note: cleanText(note) });
-  const invalid = input && answerError(input);
+  const invalid = input && answerError(input, about);
   const { round } = day;
   const visibility =
     choice === "neverMet"
       ? "이렇게 답한 것은 상대에게 알리지 않아요."
-      : "결과가 공개되면 상대가 선택과 첫인상을 볼 수 있어요.";
+      : "결과가 공개되면 상대가 선택, 첫인상과 매력을 볼 수 있어요.";
 
   async function send(next: AnswerInput) {
     if (busy) return;
@@ -207,7 +210,7 @@ function OpenTalk({
               보낸 뒤에는 바꿀 수 없어요.{" "}
               {input.choice === "neverMet"
                 ? visibility
-                : "결과가 공개되면 상대가 내 선택과 첫인상을 볼 수 있어요. 메모는 나만 볼 수 있어요."}
+                : "결과가 공개되면 상대가 내 선택, 첫인상과 매력을 볼 수 있어요. 메모는 나만 볼 수 있어요."}
             </T>
             <Button disabled={busy} label="보내기" onPress={() => void send(input)} />
             <Button label="돌아가기" light onPress={() => setConfirming(false)} />
@@ -228,25 +231,37 @@ function OpenTalk({
             <T tone="muted">{visibility}</T>
             {choice !== "neverMet" && (
               <>
-                <T tone="strong">첫인상 (최대 {MAX_IMPRESSIONS}개)</T>
-                <View style={styles.wrap}>
-                  {IMPRESSIONS.map(({ id, text }) => {
-                    const on = impressions.includes(id);
-                    return (
-                      <Chip
-                        disabled={locked || (!on && impressions.length >= MAX_IMPRESSIONS)}
-                        key={id}
-                        label={text}
-                        on={on}
-                        onPress={() =>
-                          setImpressions(
-                            on ? impressions.filter((i) => i !== id) : [...impressions, id]
-                          )
-                        }
-                      />
-                    );
-                  })}
-                </View>
+                {IMPRESSION_GROUPS.map((group) => {
+                  const phrases = impressionsAbout(about, group.id);
+                  const full =
+                    phrases.filter((p) => impressions.includes(p.id)).length >= MAX_IMPRESSIONS;
+                  return (
+                    <View key={group.id} style={{ gap: 8 }}>
+                      <T tone="strong">
+                        {group.name} (최대 {MAX_IMPRESSIONS}개)
+                      </T>
+                      <View style={styles.wrap}>
+                        {phrases.map(({ id, now }) => {
+                          const on = impressions.includes(id);
+                          return (
+                            <Chip
+                              disabled={locked || (!on && full)}
+                              key={id}
+                              label={now}
+                              on={on}
+                              onPress={() =>
+                                setImpressions(
+                                  on ? impressions.filter((i) => i !== id) : [...impressions, id]
+                                )
+                              }
+                            />
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                })}
+                <T tone="muted">마음에 드는 표현이 없으면 고르지 않아도 돼요.</T>
                 <NoteField locked={locked} onChange={setNote} value={note} />
               </>
             )}

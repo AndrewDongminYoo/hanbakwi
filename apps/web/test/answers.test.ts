@@ -170,6 +170,8 @@ test("a broken answer writes nothing", async () => {
     { impressions: ["unknown"] },
     { impressions: ["humor", "humor"] },
     { impressions: ["humor", "taste", "bright", "listener"] },
+    // He writes about a woman, and this phrase is only about men.
+    { impressions: ["coolSmile"] },
     { note: "가".repeat(201) },
     { choice: "neverMet" },
     { choice: "neverMet", impressions: [] },
@@ -359,7 +361,7 @@ test("the database keeps one answer and one note of an author for a connection",
 test("a sample person answers by the number when the connection is made", async () => {
   const s = await ready();
   const expected = [
-    [1, { choice: "yes", impressions: '["comfortable"]' }],
+    [1, { choice: "yes", impressions: '["looks","comfortable"]' }],
     [2, { choice: "no", impressions: "[]" }],
   ] as const;
   for (const [number, answers] of expected) {
@@ -368,7 +370,8 @@ test("a sample person answers by the number when the connection is made", async 
     assert.equal(made.status, 200);
     assert.equal(made.data.revision, before + 1);
     assert.deepEqual(s.saved(idOf(made.data)), [answers]);
-    assert.ok(!JSON.stringify(made.data).includes("comfortable"));
+    for (const phrase of ["comfortable", "looks"])
+      assert.ok(!JSON.stringify(made.data).includes(phrase), phrase);
     s.a.clock.now += ROUND;
     assert.equal((await s.day()).answers?.talks.at(-1)?.answered, false);
   }

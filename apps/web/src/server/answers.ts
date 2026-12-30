@@ -5,6 +5,7 @@ import {
   connectionEnd,
   meetupEnd,
   NOTE_KEEP_MS,
+  oppositeGender,
   releaseAt,
   type AnswerInput,
   type AnswerRefusal,
@@ -65,7 +66,7 @@ export function addSampleAnswer(
     connectionId,
     userId,
     sample.number % 2 === 1
-      ? { choice: "yes", impressions: ["comfortable"] }
+      ? { choice: "yes", impressions: ["looks", "comfortable"] }
       : { choice: "no", impressions: [] }
   );
 }
@@ -79,7 +80,7 @@ export function sendAnswer(
   input: AnswerInput,
   clock: () => number
 ): DayView {
-  const problem = answerError(input);
+  const problem = answerError(input, oppositeGender(user.gender));
   if (problem) throw new ApiError(400, "answerInput", problem);
   return transaction(db, () => {
     const now = clock();

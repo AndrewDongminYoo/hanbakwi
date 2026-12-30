@@ -32,6 +32,7 @@ export default function Layout() {
         <Stack.Screen name="meetup/[id]" options={{ title: "" }} />
         <Stack.Screen name="orders" options={{ title: "내 신청" }} />
         <Stack.Screen name="profile" options={{ title: "내 프로필" }} />
+        <Stack.Screen name="report" options={{ title: "나의 매력 보고서" }} />
         <Stack.Screen name="reviews" options={{ title: "모임 후기" }} />
         <Stack.Screen name="waitlist" options={{ title: "대기 등록" }} />
       </Stack>

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   answerError,
+  IMPRESSION_GROUPS,
   IMPRESSIONS,
+  impressionsAbout,
   MAX_IMPRESSIONS,
   NOTE_LIMIT,
   provesNotSaved,
@@ -10,16 +12,50 @@ import {
   releaseAt,
   TOPICS,
   topicsFor,
+  type Gender,
 } from "../src/index.ts";
 
 const BROKEN = "답을 다시 확인해 주세요.";
-const ids = IMPRESSIONS.map((i) => i.id);
-const error = (over: Partial<Parameters<typeof answerError>[0]>) =>
-  answerError({ choice: "yes", impressions: [], note: "", ...over });
+const error = (over: Partial<Parameters<typeof answerError>[0]>, about: Gender = "female") =>
+  answerError({ choice: "yes", impressions: [], note: "", ...over }, about);
 
-test("at most 3 different impressions from the list", () => {
-  assert.equal(error({ impressions: ids.slice(0, MAX_IMPRESSIONS) }), null);
-  assert.equal(error({ impressions: ids.slice(0, 4) }), "첫인상은 3개까지 고를 수 있어요.");
+test("each gender has 9 phrases in each group", () => {
+  const seen = new Set<string>();
+  for (const gender of ["female", "male"] as const)
+    for (const { id: group } of IMPRESSION_GROUPS) {
+      const list = impressionsAbout(gender, group);
+      assert.equal(list.length, 9);
+      for (const i of list) {
+        assert.ok(i.group === group && i.about !== (gender === "male" ? "female" : "male"));
+        seen.add(i.id);
+      }
+    }
+  assert.deepEqual([IMPRESSIONS.length, seen.size], [25, 25]);
+  for (const i of IMPRESSIONS) assert.notEqual(i.now, i.text);
+});
+
+test("a phrase must be in the list of the other person", () => {
+  assert.equal(error({ impressions: ["coolSmile"] }, "female"), BROKEN);
+  assert.equal(error({ impressions: ["coolSmile"] }, "male"), null);
+  assert.equal(error({ impressions: ["prettySmile"] }, "male"), BROKEN);
+  assert.equal(error({ impressions: ["prettySmile"] }, "female"), null);
+  for (const about of ["female", "male"] as const)
+    assert.equal(error({ impressions: ["looks"] }, about), null);
+});
+
+test("at most 3 different impressions of each group", () => {
+  const [looks, charms] = IMPRESSION_GROUPS.map(({ id }) =>
+    impressionsAbout("female", id).map((i) => i.id)
+  );
+  assert.ok(looks && charms);
+  const pick = (look: number, charm: number) => ({
+    impressions: [...charms.slice(0, charm), ...looks.slice(0, look)],
+  });
+  assert.equal(error(pick(0, 0)), null);
+  assert.equal(error(pick(MAX_IMPRESSIONS, MAX_IMPRESSIONS)), null);
+  assert.equal(error(pick(4, 3)), "첫인상은 3개까지 고를 수 있어요.");
+  assert.equal(error(pick(3, 4)), "매력은 3개까지 고를 수 있어요.");
+  assert.equal(error(pick(4, 4)), "첫인상은 3개까지 고를 수 있어요.");
   assert.equal(error({ impressions: ["unknown"] }), BROKEN);
   assert.equal(error({ impressions: ["humor", "humor"] }), BROKEN);
 });

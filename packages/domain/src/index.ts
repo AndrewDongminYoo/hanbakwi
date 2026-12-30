@@ -11,6 +11,7 @@ export * from "./matching.ts";
 export * from "./offers.ts";
 export * from "./penalties.ts";
 export * from "./profile.ts";
+export * from "./report.ts";
 export * from "./rounds.ts";
 export * from "./search.ts";
 export * from "./time.ts";

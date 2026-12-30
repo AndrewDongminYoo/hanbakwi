@@ -3,6 +3,7 @@ import type { BlockReason, Payment, Refund } from "./booking.ts";
 import type { PickPhase } from "./matching.ts";
 import type { Restriction } from "./penalties.ts";
 import type { Profile, ProfileCard } from "./profile.ts";
+import type { ReportGroup } from "./report.ts";
 import type { MeetupCard } from "./search.ts";
 import type { Coupon, Gender, Meetup, PerGender, ScheduleState } from "./types.ts";
 
@@ -305,6 +306,18 @@ export interface DayView {
   ended: { id: string; number: number } | null;
 }
 
+/** What other people said about the member. It has only numbers, and nothing about one person. */
+export interface ImpressionReport {
+  conversations: number;
+  /** The conversations with at least one impression. */
+  givers: number;
+  groups: ReportGroup[];
+  /** Null for all meetups. */
+  meetup: { startsAt: number; title: string } | null;
+  /** The number of meetups in this report. */
+  meetups: number;
+}
+
 export interface VenueItem {
   scheduleId: string;
   startsAt: number;
@@ -434,6 +447,9 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     quote: (input: { scheduleId: string; couponId: string | null; useCredit: boolean }) =>
       call<Payment>("POST", "/quote", input),
     recommendations: () => call<Recommendations>("GET", "/recommendations"),
+    /** Null is the report about all meetups. */
+    report: (scheduleId: string | null) =>
+      call<ImpressionReport>("GET", scheduleId === null ? "/report" : `/days/${scheduleId}/report`),
     requestCode: (phone: string) => call<{ demoCode: string }>("POST", "/auth/request", { phone }),
     registerDevice: (token: string) => call<Ok>("POST", "/devices", { token }),
     registerInvite: (code: string) => call<Ok>("POST", "/invite", { code }),

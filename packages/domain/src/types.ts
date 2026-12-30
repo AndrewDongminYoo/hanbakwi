@@ -1,6 +1,7 @@
 export type Gender = "female" | "male";
 export type PerGender<T> = Record<Gender, T>;
 export const GENDERS: readonly Gender[] = ["male", "female"];
+export const oppositeGender = (gender: Gender): Gender => (gender === "male" ? "female" : "male");
 
 export type ProgramId = "classic" | "evening" | "restart" | "theme";
 

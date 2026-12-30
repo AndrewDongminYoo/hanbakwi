@@ -16,13 +16,13 @@ A member then decides about a person directly after the conversation, and not fr
 
 ## Answers to issue #2
 
-| Question                                                                     | Answer                                                                                                                                                                                                                              |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| (a) Do the current picks stay, or do connections replace them?               | Connections replace them for `classic`, `restart` and `theme`. Each person chooses when a connection ends. `evening` has no one-to-one conversation and keeps the current picks. See "Programs" and "Choice, impressions and note". |
-| (b) Who starts and ends a round?                                             | The operator starts the first round once. After that, the server clock ends each round and starts the next one every 10 minutes. See "Rounds".                                                                                      |
-| (c) What if a phone is offline, a person is late, or the numbers are uneven? | One working phone connects both people, and two offline phones cannot connect. A late person joins from the next round. A person without a partner rests. See "Offline phones", "Arrival" and "Tables and rests".                   |
-| (d) Which first impressions exist, and how long are notes kept?              | Six fixed positive phrases, at most 3 per person. A note is kept for 30 days after the end, and its author can delete it earlier. See "Choice, impressions and note".                                                               |
-| (e) What does the check-in QR code contain, and who scans it?                | The schedule ID and a 6-digit code that changes every 30 seconds, and no personal data. The operator page shows it at the venue, and the member scans it or types the digits. See "Check-in".                                       |
+| Question                                                                     | Answer                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (a) Do the current picks stay, or do connections replace them?               | Connections replace them for `classic`, `restart` and `theme`. Each person chooses when a connection ends. `evening` has no one-to-one conversation and keeps the current picks. See "Programs" and "Choice, impressions and note".                                                |
+| (b) Who starts and ends a round?                                             | The operator starts the first round once. After that, the server clock ends each round and starts the next one every 10 minutes. See "Rounds".                                                                                                                                     |
+| (c) What if a phone is offline, a person is late, or the numbers are uneven? | One working phone connects both people, and two offline phones cannot connect. A late person joins from the next round. A person without a partner rests. See "Offline phones", "Arrival" and "Tables and rests".                                                                  |
+| (d) Which first impressions exist, and how long are notes kept?              | Changed on 2026-12-30, as requested: fixed positive phrases in two groups, with 9 in each group for men and for women, and at most 3 of each group per person. A note is kept for 30 days after the end, and its author can delete it earlier. See "Choice, impressions and note". |
+| (e) What does the check-in QR code contain, and who scans it?                | The schedule ID and a 6-digit code that changes every 30 seconds, and no personal data. The operator page shows it at the venue, and the member scans it or types the digits. See "Check-in".                                                                                      |
 
 ## Goals
 
@@ -325,17 +325,47 @@ The details below are **(call)**.
 - A member can answer until the release. No answer until then means "not chosen".
 - A person without a connection cannot be chosen.
 
-There are 6 impressions, and a member gives at most 3 of them to one person:
+Changed on 2026-12-30, as requested: there are two groups of impressions, "첫인상" and "매력", and men and women have separate lists.
+Each list has 9 phrases in each group, and a member gives at most 3 of each group to one person, or none.
+The form shows the present tense, and the results and the report show the past tense.
+Before this change there were 6 phrases, and at most 3 for one person.
 
-- 대화가 편했어요
-- 이야기를 잘 들어줬어요
-- 유머가 있었어요
-- 배려가 느껴졌어요
-- 취향이 잘 맞았어요
-- 밝고 활기찼어요
+The phrases are **(call)**.
+"For" is the gender of the person who receives the phrase, so a member always sees the list for the person whom the answer is about.
+The server refuses a phrase that is not in that list.
+
+| Group  | For   | Form                    | Results                   |
+| ------ | ----- | ----------------------- | ------------------------- |
+| 첫인상 | both  | 인상이 좋아요           | 인상이 좋았어요           |
+| 첫인상 | men   | 웃는 모습이 멋져요      | 웃는 모습이 멋졌어요      |
+| 첫인상 | women | 웃는 모습이 예뻐요      | 웃는 모습이 예뻤어요      |
+| 첫인상 | both  | 스타일이 좋아요         | 스타일이 좋았어요         |
+| 첫인상 | both  | 목소리가 좋아요         | 목소리가 좋았어요         |
+| 첫인상 | both  | 분위기가 좋아요         | 분위기가 좋았어요         |
+| 첫인상 | men   | 단정해요                | 단정했어요                |
+| 첫인상 | women | 단아해요                | 단아했어요                |
+| 첫인상 | men   | 훈훈해요                | 훈훈했어요                |
+| 첫인상 | women | 사랑스러워요            | 사랑스러웠어요            |
+| 첫인상 | men   | 듬직해 보여요           | 듬직해 보였어요           |
+| 첫인상 | women | 세련된 느낌이에요       | 세련된 느낌이었어요       |
+| 첫인상 | men   | 여유로워 보여요         | 여유로워 보였어요         |
+| 첫인상 | women | 표정이 다정해요         | 표정이 다정했어요         |
+| 매력   | both  | 대화가 편해요           | 대화가 편했어요           |
+| 매력   | both  | 이야기를 잘 들어줘요    | 이야기를 잘 들어줬어요    |
+| 매력   | both  | 유머가 있어요           | 유머가 있었어요           |
+| 매력   | both  | 배려가 느껴져요         | 배려가 느껴졌어요         |
+| 매력   | both  | 취향이 잘 맞아요        | 취향이 잘 맞았어요        |
+| 매력   | both  | 밝고 활기차요           | 밝고 활기찼어요           |
+| 매력   | both  | 자기 일에 열정이 있어요 | 자기 일에 열정이 있었어요 |
+| 매력   | men   | 매너가 좋아요           | 매너가 좋았어요           |
+| 매력   | women | 리액션이 좋아요         | 리액션이 좋았어요         |
+| 매력   | men   | 믿음직해요              | 믿음직했어요              |
+| 매력   | women | 센스가 있어요           | 센스가 있었어요           |
 
 They are all positive, so that no phrase can hurt.
 None of them says that the author wants to meet again, because that would reveal the choice.
+Added on 2026-12-30, as requested: a few phrases are about the appearance.
+None of them names a body part, the skin or the body shape **(call)**.
 
 A note has up to 200 characters, and only its author can read it.
 It cannot be edited, but its author can delete it at any time.
@@ -360,6 +390,7 @@ Also requested on 2026-12-30: at the release, each member sees these things for 
 
 - Who chose whom: both, only the other person, only the member, or nobody.
 - The impressions that the other person gave, with their author.
+- Added on 2026-12-30: a report that adds up the received impressions, for one meetup and for all meetups.
 - The name and the phone number of the other person, only when both chose "yes", and only for 24 hours after the release.
 
 The details below are **(call)**.
@@ -370,6 +401,15 @@ The details below are **(call)**.
 - From exactly 24 hours after the release, the server returns no name and no phone number, and the app hides them also without a network. The rest of the results stays.
 - A member who did not check in has no results, and the app says so.
 - Each member with a conversation that is not marked as wrong gets the same notification in the app, with or without a match. It has the time of the release, and the first request after the release writes it. It is not a push.
+
+Added on 2026-12-30: the report about the received impressions follows these rules **(call)**.
+
+- It adds up only the results that the member can see. A connection that was marked as wrong, and a conversation that the member answered with "만난 적 없는 분이에요", are therefore not in it.
+- It counts conversations. A person whom the member met in two meetups counts twice, and a conversation without an impression counts too.
+- The percentage of a phrase is the part of the conversations in which the member received it, so a group can add up to more than 100%.
+- It has no choice, no name of another person, no member number and no note. It does not say who gave a phrase.
+- Before the release, the report of the meetup does not exist, and the report of all meetups does not count it.
+- It stays after the 24 hours of the contacts.
 
 Before the release, the server returns nothing about the choice, the impressions or the note of the other person, and does not say whether the other person answered.
 Added on 2026-12-30: the revision in the state of the meetup must not tell it either, because every member receives it.
@@ -409,8 +449,9 @@ A member opens the day of the meetup from the "매칭" tab.
 2. **Waiting.** The own number, the own QR code, and a text that the operator will start soon.
 3. **Round.** The round, the time left, the table, and the expected number of the partner. Actions: scan, or type a number. In a rest, the screen says so and shows the next table.
 4. **Connected.** The profile, the time left, "대화 마치기" and "다른 분이에요".
-5. **Answer.** The choice, the impressions and the note, with the text that a sent answer cannot be changed. An open form does not block the next round: it waits in a list until the release.
+5. **Answer.** The choice, the impressions in two groups (changed on 2026-12-30, as requested) and the note, with the text that a sent answer cannot be changed. An open form does not block the next round: it waits in a list until the release.
 6. **After the end.** The open forms and the time of the release, then the results, and the member's own notes with a delete action. Changed on 2026-12-30, as requested: the results are grouped by who chose whom, and have the received impressions and, for 24 hours, the contact of a mutual choice.
+7. **Report.** Added on 2026-12-30, as requested: "나의 매력 보고서" shows for each group a ring and the received phrases with their percentages. The results open it for one meetup, and the "마이" tab opens it for all meetups.
 
 An `evening` member sees only the check-in, and the current picks after the end.
 
@@ -466,7 +507,8 @@ It is a normal public meetup: testers apply for it before it starts, and `reset-
 When the operator starts, each sample person of that meetup is checked in and gets a number, and they count as present for the start condition.
 This check-in counts as before the start of round 1, so they take part from round 1.
 The member types the number of a sample person to connect.
-A sample person with an odd number chooses the member and gives one impression, and one with an even number does not choose the member.
+A sample person with an odd number chooses the member and gives one impression of each group, and one with an even number does not choose the member.
+Changed on 2026-12-30, as requested: before the two groups, it gave one impression.
 In this way one tester sees both results.
 
 A connection by QR code, the camera and the view of the second person cannot be tried alone.
@@ -508,7 +550,7 @@ Changed on 2026-12-30, as requested: step 4 also releases the impressions, with 
 - Tests show that a connection request that is repeated after the other person marked its connection as wrong is refused and opens no profile, also when the first request only returned a connection that the other person had made. A new scan or number after the wrong mark connects the two people again.
 - Tests show that the app hides the profile at the end of the round when the answer with the remaining time was slow, after an early end by the other person, after a failed state request, and 10 seconds after the last successful one was sent.
 - Tests show that the server refuses the old picks for a rotation meetup and sends no notification about them, from step 2.
-- Tests cover an answer just before and at the release, an answer whose request started before the release and whose body arrived after it, a second answer, a fourth impression, a note of 201 characters, and a note that is requested by the other person or after 30 days.
+- Tests cover an answer just before and at the release, an answer whose request started before the release and whose body arrived after it, a second answer, a fourth impression of one group, a note of 201 characters, and a note that is requested by the other person or after 30 days.
 - Tests show that, for a rotation meetup, no answer of the server contains a name, a phone number, a choice or an impression of the other person before the release.
 - One person completes the sample meetup alone with typed numbers and with camera permission refused.
 - Issue #6 records the result with two physical phones.

@@ -6,7 +6,7 @@ import { seed } from "./seed.ts";
 export type Db = DatabaseSync;
 
 /** The schema has no migrations. Raise this number with every change to it. */
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 const SCHEMA = `
 CREATE TABLE users (
@@ -62,7 +62,7 @@ CREATE TABLE admin_failures (at INTEGER NOT NULL);
 CREATE TABLE check_ins (
   schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id),
   gender TEXT NOT NULL, at INTEGER NOT NULL, number INTEGER,
-  card TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
+  card TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))), revision INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (schedule_id, user_id), UNIQUE (schedule_id, gender, number), UNIQUE (schedule_id, user_id, gender)
 );
 CREATE TABLE connections (
@@ -79,6 +79,17 @@ CREATE INDEX connections_round ON connections (schedule_id, round);
 CREATE UNIQUE INDEX connection_of_pair ON connections (schedule_id, man_id, woman_id) WHERE wrong_at IS NULL;
 CREATE UNIQUE INDEX connection_of_man ON connections (schedule_id, round, man_id) WHERE wrong_at IS NULL;
 CREATE UNIQUE INDEX connection_of_woman ON connections (schedule_id, round, woman_id) WHERE wrong_at IS NULL;
+CREATE TABLE answers (
+  connection_id TEXT NOT NULL REFERENCES connections(id), author_id TEXT NOT NULL REFERENCES users(id),
+  choice TEXT NOT NULL CHECK (choice IN ('neverMet','no','yes')), impressions TEXT NOT NULL,
+  PRIMARY KEY (connection_id, author_id)
+);
+CREATE TABLE notes (
+  connection_id TEXT NOT NULL REFERENCES connections(id), author_id TEXT NOT NULL REFERENCES users(id),
+  text TEXT NOT NULL, expires_at INTEGER NOT NULL,
+  PRIMARY KEY (connection_id, author_id)
+);
+CREATE INDEX notes_expiry ON notes (expires_at);
 CREATE TABLE check_in_failures (schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id), at INTEGER NOT NULL);
 CREATE INDEX check_in_failures_member ON check_in_failures (schedule_id, user_id, at);
 CREATE TABLE picks (schedule_id TEXT NOT NULL REFERENCES schedules(id), from_user TEXT NOT NULL REFERENCES users(id), to_user TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (schedule_id, from_user, to_user));

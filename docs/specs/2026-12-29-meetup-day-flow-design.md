@@ -259,6 +259,13 @@ The two people cannot connect to each other again in that round.
 In a later round of the same meetup, only the person who ended the conversation can connect them again, so nobody else can reopen the profile of that person.
 When both ended it, neither can.
 
+Added on 2026-12-30: an answer can already exist when somebody marks a connection after an early end.
+A wrong mark cancels the conversation for both.
+Open forms disappear, and nobody can answer for this connection any more.
+An answer that was already sent stays in the database but never counts: it gives no mutual choice, and its impressions are never released.
+The note stays with its author, who can still read and delete it.
+The server does not refuse the mark because of an answer, because that would tell that the other person answered.
+
 If nobody noticed before the connection ended, the form has the answer "만난 적 없는 분이에요".
 It closes the form of that person as "not chosen".
 The impressions that the other person gave for this connection are then never released, and the other person is not told.
@@ -349,12 +356,17 @@ The details below are **(call)**.
 
 At the release, a member sees the name and the phone number of each person for whom both chose "yes".
 Before it, the server returns nothing about the choice, the impressions or the note of the other person, and does not say whether the other person answered.
-It must also not send a notification: `submitPicks` tells the other person about a mutual pick at once today, and the new flow must not copy that.
+Added on 2026-12-30: the revision in the state of the meetup must not tell it either, because every member receives it.
+Each member therefore has an own revision, and only that one grows with an answer or a deleted note.
+The state contains the sum of the revision of the meetup and the own one.
+The server must also not send a notification: `submitPicks` tells the other person about a mutual pick at once today, and the new flow must not copy that.
 A person who was not chosen is not told so, before or after the release.
 
 Answers stop at the moment when results start, so nobody can answer after seeing a result.
 The transaction that saves an answer reads the server time and refuses the answer from the release on, also when the request started before it.
 Issue #9 owns the release and can move it later, but not earlier.
+Added on 2026-12-30: after the release the author still sees for which conversations an answer was sent, but not what it says.
+An answer can arrive just before the release while its response is lost, and then nothing else could tell the author.
 
 ## Screens
 

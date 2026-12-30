@@ -1,6 +1,7 @@
+import assert from "node:assert/strict";
 import type { DayView, Gender, VenueView } from "@hanbakwi/domain";
 import { checkInCode } from "../src/server/check-in.ts";
-import type { app } from "./app.ts";
+import { app, START } from "./app.ts";
 
 export const MINUTE = 60_000;
 export const PASSWORD = "operator-password-1";
@@ -45,3 +46,54 @@ export const start = (a: App, cookie: string, id = "day") =>
   a.call<VenueView & { code: string }>("POST", `/admin/venues/${id}/start`, null, {}, { cookie });
 export const venue = (a: App, cookie: string, id = "day") =>
   a.call<VenueView>("GET", `/admin/venues/${id}`, null, undefined, { cookie });
+
+export const ROUND = 10 * MINUTE;
+export type Person = { id: string; token: string };
+export type Target = { card: string } | { number: number };
+
+/** A running meetup with men and women who are all checked in, in the order of their numbers. */
+export async function running(men = 3, women = 3) {
+  const a = app();
+  const m = meetup(a, START);
+  const people = async (count: number, gender: "female" | "male", from: number) => {
+    const list: Person[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const person = await m.member(from + i, gender);
+      await m.enter(person.token);
+      list.push(person);
+    }
+    return list;
+  };
+  const [man, woman] = [await people(men, "male", 1), await people(women, "female", 20)];
+  const cookie = await a.operator(PASSWORD);
+  await start(a, cookie);
+  const send = (p: Person, body: { last: string | null; round: number; target: Target }) =>
+    a.call<Answer>("POST", "/days/day/connections", p.token, body);
+  /** Sends what the app would send from the state of this moment. */
+  async function connect(p: Person, target: Target) {
+    const day = await m.day(p.token);
+    return send(p, { last: day.connect?.last ?? null, round: day.round?.current ?? 0, target });
+  }
+  const act = (p: Person, id: string, action: "end" | "wrong") =>
+    a.call<Answer>("POST", `/days/day/connections/${id}/${action}`, p.token);
+  const at = (list: Person[], i: number) => {
+    const person = list[i];
+    assert.ok(person);
+    return person;
+  };
+  return {
+    a,
+    act,
+    connect,
+    cookie,
+    m,
+    man: (i: number) => at(man, i - 1),
+    send,
+    woman: (i: number) => at(woman, i - 1),
+  };
+}
+export const code = (r: { data: { code: string }; status: number }) => [r.status, r.data.code];
+export const idOf = (day: DayView) => {
+  assert.ok(day.connection);
+  return day.connection.id;
+};

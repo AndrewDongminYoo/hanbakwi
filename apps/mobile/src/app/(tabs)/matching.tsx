@@ -40,6 +40,8 @@ function Sessions() {
   }, [wanted.at, wanted.tab]);
   const { data, error, onRefresh, refreshing, reload, setData } = useLoad(api.matches);
   const router = useRouter();
+  const openDay = (scheduleId: string) =>
+    router.push({ params: { scheduleId }, pathname: "/day/[scheduleId]" });
   const now = Date.now();
   const today = data?.filter((s) => s.dayOpen) ?? [];
   const sessions = data?.filter((s) => tabOf(s, now) === tab) ?? [];
@@ -51,15 +53,7 @@ function Sessions() {
           <T tone="accent">곧 만나요</T>
           <T tone="h2">{s.title}</T>
           <T tone="muted">{formatDateTime(s.startsAt)}</T>
-          <Button
-            label="모임 화면 열기"
-            onPress={() =>
-              router.push({
-                params: { scheduleId: s.scheduleId },
-                pathname: "/day/[scheduleId]",
-              })
-            }
-          />
+          <Button label="모임 화면 열기" onPress={() => openDay(s.scheduleId)} />
         </Box>
       ))}
       <View style={styles.wrap}>
@@ -77,7 +71,16 @@ function Sessions() {
         <Box key={s.scheduleId}>
           <T tone="h2">{s.title}</T>
           <T tone="muted">{formatDateTime(s.startsAt)}</T>
-          {tab === "past" && s.result === "later" && <T>결과는 준비 중이에요.</T>}
+          {/* In every tab, because a slow clock of the phone must not hide the open forms. */}
+          {s.result === "later" && s.phase !== "upcoming" && (
+            <>
+              <T>
+                대화가 끝날 때마다 답할 수 있고, 모임이 끝나고 10분이 지나면 마감돼요. 결과는 준비
+                중이에요.
+              </T>
+              <Button label="모임 화면 열기" light onPress={() => openDay(s.scheduleId)} />
+            </>
+          )}
           {tab === "past" && s.result === "none" && (
             <T tone="muted">모임이 시작되지 않아서 결과가 없어요.</T>
           )}

@@ -82,7 +82,7 @@ export const FAQ = [
         q: "이름·나이·성별을 고칠 수 있나요?",
       },
       {
-        a: "저녁 식탁 모임은 끝나고 24시간 안에 최대 3명을 고르고, 서로 고르면 이름과 연락처가 공개돼요. 다른 모임은 대화가 끝날 때 고르는 방식으로 준비하고 있어요.",
+        a: "저녁 식탁 모임은 끝나고 24시간 안에 최대 3명을 고르고, 서로 고르면 이름과 연락처가 공개돼요. 다른 모임은 대화가 끝날 때마다 상대를 고르고, 결과를 보여주는 기능은 준비하고 있어요.",
         q: "마음에 든 사람과는 어떻게 이어지나요?",
       },
     ],
@@ -100,3 +100,26 @@ export const JOB_GROUPS = [
   "제조·기술",
   "공공·기타",
 ] as const;
+
+/** They say nothing about the partner, so they can stay when the profile is hidden. */
+export const TOPICS = [
+  "요즘 쉬는 날에는 주로 뭘 하세요?",
+  "다시 가고 싶은 여행지가 있어요?",
+  "최근에 크게 웃었던 일은 뭐예요?",
+  "자주 가는 동네나 단골 가게가 있어요?",
+  "요즘 자주 듣는 노래는 뭐예요?",
+  "새로 배워 보고 싶은 게 있어요?",
+  "하루 중에 가장 좋아하는 시간은 언제예요?",
+  "추천하고 싶은 영화나 드라마가 있어요?",
+  "갑자기 일주일을 쉬게 되면 뭘 하고 싶으세요?",
+  "가장 좋아하는 음식은 뭐예요?",
+  "친구들은 본인을 어떤 사람이라고 말해요?",
+  "스트레스를 받으면 어떻게 푸세요?",
+] as const;
+const TOPICS_PER_ROUND = 3;
+
+/** Both people see the same topics, because only the round decides. */
+export function topicsFor(round: number): readonly string[] {
+  const from = ((round - 1) * TOPICS_PER_ROUND) % TOPICS.length;
+  return TOPICS.slice(from, from + TOPICS_PER_ROUND);
+}

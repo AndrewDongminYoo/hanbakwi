@@ -27,7 +27,7 @@ const MOBILE_NUMBER =
 /** A shorter name is often part of a normal word. */
 const MIN_NAME = 3;
 
-const clean = (text: string) =>
+export const cleanText = (text: string) =>
   text
     .replace(/\r\n?/g, "\n")
     .replace(/\n\s*\n/g, "\n\n")
@@ -35,10 +35,10 @@ const clean = (text: string) =>
 const squash = (text: string) => text.normalize("NFKC").replace(/\s/g, "").toLowerCase();
 
 export function cleanProfile({ idealType, introduction }: Profile): Profile {
-  return { idealType: clean(idealType), introduction: clean(introduction) };
+  return { idealType: cleanText(idealType), introduction: cleanText(introduction) };
 }
 
-export const profileLength = (text: string) => [...clean(text)].length;
+export const profileLength = (text: string) => [...cleanText(text)].length;
 
 /**
  * Tells the member why the profile cannot be saved. The check for a contact

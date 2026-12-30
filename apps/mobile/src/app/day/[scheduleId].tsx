@@ -8,6 +8,7 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { TextInput, View } from "react-native";
+import { Answers, Notes } from "@/components/Answers";
 import { CodeScanner } from "@/components/CodeScanner";
 import { Connect, Connected, Ended } from "@/components/Partner";
 import { PersonQr } from "@/components/PersonQr";
@@ -27,7 +28,7 @@ export default function DayScreen() {
   );
 }
 
-const nextChange = (day: DayView) => day.round?.remainingMs ?? null;
+const nextChange = (day: DayView) => day.round?.remainingMs ?? day.answers?.leftMs ?? null;
 
 function Day({ scheduleId }: { scheduleId: string }) {
   const router = useRouter();
@@ -92,6 +93,7 @@ function Day({ scheduleId }: { scheduleId: string }) {
                     : api.markWrong(scheduleId, id)
                 );
               }}
+              round={day.round}
               visible={profileVisible}
             />
           ) : day.connect ? (
@@ -132,6 +134,13 @@ function Day({ scheduleId }: { scheduleId: string }) {
           )}
         </>
       )}
+      {/* Always at this place, so that a new round or the end does not remove a draft. */}
+      <Answers
+        answers={day.answers}
+        day={unknown ? { ...day, round: null } : day}
+        onSend={(id, input) => act(() => api.sendAnswer(scheduleId, id, input))}
+      />
+      <Notes day={day} onDelete={(id) => act(() => api.deleteNote(scheduleId, id))} />
     </Screen>
   );
 }

@@ -1,6 +1,7 @@
 import {
   GENDER_NAMES,
   parsePersonText,
+  topicsFor,
   type ConnectInput,
   type DayRound,
   type DayView,
@@ -13,9 +14,10 @@ import { CodeScanner } from "./CodeScanner";
 import { ProfileCard } from "./ProfileCard";
 import { Box, Button, colors, Sheet, styles, T } from "./ui";
 
-const otherGender = (day: DayView) => GENDER_NAMES[day.gender === "male" ? "female" : "male"];
+export const otherGender = (day: DayView) =>
+  GENDER_NAMES[day.gender === "male" ? "female" : "male"];
 
-function Problem({ children }: { children: string | null }) {
+export function Problem({ children }: { children: string | null }) {
   return (
     children && (
       <T accessibilityLiveRegion="polite" tone="warn">
@@ -42,6 +44,8 @@ export function Connect({
   return (
     <Box>
       <T tone="h2">상대와 연결하기</T>
+      {/* An open form can have disappeared with the connection. */}
+      {connect.last !== null && <T>방금 연결은 취소됐어요. 앞에 앉은 분과 다시 연결해 주세요.</T>}
       <T>한 분만 상대의 QR 코드를 찍거나 번호를 입력하면, 두 분이 함께 연결돼요.</T>
       <Problem>{problem}</Problem>
       {/* What was typed belongs to one round and one last connection, so a change clears it. */}
@@ -169,11 +173,13 @@ export function Connected({
   connection,
   day,
   onAction,
+  round,
   visible,
 }: {
   connection: NonNullable<DayView["connection"]>;
   day: DayView;
   onAction: (id: string, action: Action) => Promise<void>;
+  round: DayRound;
   visible: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -219,6 +225,12 @@ export function Connected({
         </T>
       </View>
       {visible ? <ProfileCard card={connection.profile} /> : <T>연결을 확인하고 있어요.</T>}
+      <Box>
+        <T tone="strong">이런 이야기는 어때요?</T>
+        {topicsFor(round.current).map((topic) => (
+          <T key={topic}>{topic}</T>
+        ))}
+      </Box>
       <Button label="다른 분이에요" light onPress={() => void send("wrong")} />
       <Button label="대화 마치기" light onPress={() => setConfirming(true)} />
       <Sheet onClose={() => setConfirming(false)} open={confirming} title="대화를 마칠까요?">
@@ -248,7 +260,7 @@ export function Ended({
         <>
           <T tone="muted">
             {otherGender(day)} {ended.number}번과 연결했어요. 앞에 앉은 분이 아니었다면 취소하고
-            다른 분과 연결할 수 있어요.
+            다른 분과 연결할 수 있어요. 이미 보낸 답도 함께 취소돼요.
           </T>
           <Problem>{problem}</Problem>
           <Button

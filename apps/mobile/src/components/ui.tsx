@@ -71,13 +71,25 @@ export function Button({
   );
 }
 
-export function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+export function Chip({
+  disabled,
+  label,
+  on,
+  onPress,
+}: {
+  disabled?: boolean;
+  label: string;
+  on: boolean;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
+      aria-disabled={!!disabled}
       aria-selected={on}
+      disabled={disabled}
       onPress={onPress}
-      style={[styles.chip, on && styles.chipOn]}
+      style={[styles.chip, on && styles.chipOn, disabled && { opacity: 0.5 }]}
     >
       <Text style={[styles.body, on && { color: "#FFF" }]}>{label}</Text>
     </Pressable>

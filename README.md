@@ -59,8 +59,12 @@ To try it, apply to "홍대 바로 시작 클래식" with a man and a woman.
 It starts 30 minutes after the data was created, with four sample people whom the start checks in.
 During a round, scan the personal QR code of the other person or type their number.
 Both then see the profile of the other until the round ends, somebody ends the conversation, or somebody marks the number as wrong.
+While they are connected, both see the same three topics.
+After each conversation, open "답하기" on the day screen and send a choice, first impressions and a private note.
+Nobody can answer from 10 minutes after the end of the last round, and a note is deleted after 30 days.
 One tester can type the number of a sample person.
-Meetups with rounds have no result yet.
+A sample person with an odd number chooses the member, and one with an even number does not.
+Meetups with rounds have no result yet, so the app does not show these choices.
 
 An old database stops the server with a message that names `reset-data`.
 
@@ -103,6 +107,7 @@ pnpm build
 | Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back. |
 | Profile         | App only. Introduction up to 300 characters, ideal type up to 100. Visible only to a person who is connected now.           |
 | Check-in        | App only, from 30 minutes before the start. The code changes every 30 seconds, and 5 wrong codes block for 5 minutes.       |
-| Matching        | App only. Rounds: no result yet. Evening: picks after the end, and contacts only when two people picked each other.         |
+| Answer          | App only, until 10 minutes after the end. One choice, up to 3 impressions and a private note for each conversation.         |
+| Matching        | App only. Rounds: answers, no result yet. Evening: picks after the end, and contacts when two people picked each other.     |
 
 These values were chosen for the demo: at most 3 picks and a 24-hour pick window for the evening program, 3 wrong typed numbers before only a scan connects, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.

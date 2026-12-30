@@ -1,3 +1,4 @@
+import type { AnswerInput } from "./answers.ts";
 import type { BlockReason, Payment, Refund } from "./booking.ts";
 import type { PickPhase } from "./matching.ts";
 import type { Restriction } from "./penalties.ts";
@@ -242,7 +243,25 @@ export interface DayView {
   round: DayRound | null;
   /** The time of the server for this answer. */
   at: number;
-  /** Grows with every change of this day. */
+  /**
+   * The conversations of the member that are over, by round. Null while nobody can answer:
+   * before the start and the check-in, and from the release on.
+   */
+  answers: {
+    leftMs: number;
+    /** The release. */
+    until: number;
+    /** `answered` is only about the member. Nothing tells whether the other person answered. */
+    talks: Array<{ answered: boolean; id: string; number: number; round: number }>;
+  } | null;
+  /** Only the own ones, by round. The ID is the one of the connection. */
+  notes: Array<{ id: string; number: number; round: number; text: string }>;
+  /**
+   * The conversations that the member answered, by round, without those marked as wrong. They stay
+   * after the release, so that the member learns that an answer arrived whose response was lost.
+   */
+  sent: Array<{ id: string; number: number; round: number }>;
+  /** Grows with every change of this day that the member can see. */
   revision: number;
   /** The value of the own QR code. */
   card: string | null;
@@ -368,6 +387,8 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     }) => call<OrderView>("POST", "/orders", input),
     day: (scheduleId: string) =>
       call<DayView>("GET", `/days/${scheduleId}`, undefined, DAY_TIMEOUT),
+    deleteNote: (scheduleId: string, connectionId: string) =>
+      call<DayView>("DELETE", `/days/${scheduleId}/notes/${connectionId}`, undefined, DAY_TIMEOUT),
     endConnection: (scheduleId: string, id: string) =>
       call<DayView>("POST", `/days/${scheduleId}/connections/${id}/end`, {}, DAY_TIMEOUT),
     home: () => call<Home>("GET", "/home"),
@@ -389,6 +410,13 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
     reviews: () => call<Review[]>("GET", "/reviews"),
     roster: (scheduleId: string) => call<Roster>("GET", `/schedules/${scheduleId}/roster`),
     saveProfile: (input: Profile) => call<Profile>("POST", "/profile", input),
+    sendAnswer: (scheduleId: string, connectionId: string, input: AnswerInput) =>
+      call<DayView>(
+        "POST",
+        `/days/${scheduleId}/connections/${connectionId}/answer`,
+        input,
+        DAY_TIMEOUT
+      ),
     sendOffers: (input: OfferInput) => call<OfferResult>("POST", "/admin/offers", input),
     setAdConsent: (on: boolean) => call<Ok>(on ? "PUT" : "DELETE", "/ad-consent"),
     startRounds: (scheduleId: string) =>

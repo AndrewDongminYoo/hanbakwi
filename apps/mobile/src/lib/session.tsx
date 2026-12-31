@@ -24,6 +24,9 @@ function apiBaseUrl(): string {
 let token: string | null = null;
 /** Grows when a session is over, so that a late answer cannot bring its member back. */
 let ended = 0;
+/** The number of the last request about the member, and of the newest one with a shown answer. */
+let asked = 0;
+let shown = 0;
 let forgetMember: () => void = () => undefined;
 export const api = createClient({
   baseUrl: apiBaseUrl(),
@@ -65,7 +68,8 @@ export function errorMessage(error: unknown): string {
 
 interface Session {
   me: Me | null;
-  refresh: () => Promise<void>;
+  /** A `repeated` load has a time limit, so that a silent network does not stop the loop. */
+  refresh: (repeated?: boolean) => Promise<void>;
   signIn: (token: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -76,10 +80,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [ready, setReady] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (repeated = false) => {
     const [used, before] = [token, ended];
-    const next = used ? await api.me() : null;
-    if (used === token && before === ended) setMe(next);
+    const request = ++asked;
+    const next = used ? await api.me(repeated) : null;
+    // A slow answer must not replace the one to a later request.
+    if (used !== token || before !== ended || request < shown) return;
+    shown = request;
+    setMe(next);
   }, []);
 
   // Without a member, nothing of the old session stays in memory, also without a network.

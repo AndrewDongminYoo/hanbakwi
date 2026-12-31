@@ -10,6 +10,7 @@ import { useCallback, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { FilterSheet } from "@/components/FilterSheet";
 import { MeetupCard } from "@/components/MeetupCard";
+import { TopBar } from "@/components/TopBar";
 import { Button, Chip, Screen, Status, T } from "@/components/ui";
 import { api } from "@/lib/session";
 import { useLoad } from "@/lib/useLoad";
@@ -28,7 +29,9 @@ export default function Explore() {
   );
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} top>
-      <Button label={summary(filter)} light onPress={() => setOpen(true)} />
+      <TopBar>
+        <Button label={summary(filter)} light onPress={() => setOpen(true)} />
+      </TopBar>
       <ScrollView
         contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
         horizontal

@@ -15,6 +15,7 @@ import {
   HOUR,
   kstTime,
   mutualMatches,
+  notificationsLabel,
   parseDayKey,
   parseFilter,
   penaltyDays,
@@ -299,4 +300,9 @@ test("times are formatted in Korean time", () => {
   assert.equal(formatDateTime(kstTime(TODAY, 19, 30)), "3월 10일 (수) 저녁 7시 30분");
   assert.equal(formatDateTime(kstTime(TODAY, 0)), "3월 10일 (수) 오전 12시");
   assert.equal(formatTime(kstTime(TODAY, 19, 24)), "저녁 7시 24분");
+});
+
+test("the name of the bell tells how many notifications are unread", () => {
+  assert.equal(notificationsLabel(0), "알림");
+  assert.equal(notificationsLabel(3), "알림, 읽지 않은 알림 3개");
 });

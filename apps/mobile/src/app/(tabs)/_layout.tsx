@@ -1,12 +1,13 @@
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { Tabs } from "expo-router";
 import { colors } from "@/components/ui";
 
 const TABS = [
-  ["index", "홈"],
-  ["explore", "탐색"],
-  ["matching", "매칭"],
-  ["recommend", "추천"],
-  ["my", "마이"],
+  ["index", "홈", "home"],
+  ["explore", "탐색", "search"],
+  ["matching", "매칭", "heart"],
+  ["recommend", "추천", "star"],
+  ["my", "마이", "person"],
 ] as const;
 
 export default function Layout() {
@@ -15,14 +16,25 @@ export default function Layout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
-        tabBarIconStyle: { display: "none" },
+        // The bar has a fixed height and would cut larger text.
+        tabBarAllowFontScaling: false,
+        tabBarIconStyle: { height: 24 },
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelPosition: "beside-icon",
-        tabBarLabelStyle: { fontSize: 15, fontWeight: "700", marginStart: 0 },
+        tabBarLabelPosition: "below-icon",
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "700", lineHeight: 14 },
       }}
     >
-      {TABS.map(([name, title]) => (
-        <Tabs.Screen key={name} name={name} options={{ title }} />
+      {TABS.map(([name, title, icon]) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons color={color} name={focused ? icon : `${icon}-outline`} size={22} />
+            ),
+            title,
+          }}
+        />
       ))}
     </Tabs>
   );

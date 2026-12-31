@@ -108,7 +108,8 @@ function Form() {
         scheduleId,
         useCredit,
       });
-      await refresh();
+      // The order is paid, so an error here must not look like a failed payment.
+      await refresh().catch(() => undefined);
       router.dismissTo("/orders");
     } catch (e) {
       setError(errorMessage(e));

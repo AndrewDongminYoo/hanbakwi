@@ -63,7 +63,7 @@ import {
 } from "@hanbakwi/domain";
 import { deleteExpiredNotes } from "./answers.ts";
 import { hash, type User } from "./auth.ts";
-import { loadCheckIn, loadDay, settleArrivals } from "./check-in.ts";
+import { captureBlockIn, loadCheckIn, loadDay, settleArrivals } from "./check-in.ts";
 import { returnDueCupids } from "./cupids.ts";
 import { joinTransaction, transaction, type Db } from "./db.ts";
 import { announceResults } from "./results.ts";
@@ -444,6 +444,7 @@ export function me(db: Db, user: User, now: number): Me {
   return {
     adConsentAt: consent?.at ?? null,
     birthYear: user.birthYear,
+    captureBlockInMs: captureBlockIn(db, user, now),
     coupons: loadCoupons(db, user.id, now),
     credit: creditBalance(db, user.id),
     gender: user.gender,

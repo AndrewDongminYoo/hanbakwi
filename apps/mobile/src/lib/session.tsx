@@ -124,6 +124,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refresh,
       async signIn(next) {
         token = next;
+        // Before anything can fail, because the previous member can still be here.
+        forgetMember();
         await tokenStorage.write(next);
         await refresh();
       },

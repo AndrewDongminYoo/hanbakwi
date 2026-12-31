@@ -33,6 +33,7 @@ export default function Layout() {
           <Stack.Screen name="faq" options={{ title: "자주 묻는 질문" }} />
           <Stack.Screen name="login" options={{ presentation: "modal", title: "로그인" }} />
           <Stack.Screen name="meetup/[id]" options={{ title: "" }} />
+          <Stack.Screen name="notifications" options={{ title: "알림" }} />
           <Stack.Screen name="orders" options={{ title: "내 신청" }} />
           <Stack.Screen name="profile" options={{ title: "내 프로필" }} />
           <Stack.Screen name="report" options={{ title: "나의 매력 보고서" }} />

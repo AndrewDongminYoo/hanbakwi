@@ -12,6 +12,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { SignInGate } from "@/components/SignInGate";
+import { TopBar } from "@/components/TopBar";
 import { Box, Button, Chip, colors, Screen, Sheet, Status, styles, T } from "@/components/ui";
 import { api, errorMessage, useSession } from "@/lib/session";
 import { useCupids } from "@/lib/useCupids";
@@ -97,7 +98,9 @@ function Sessions() {
   const sessions = data?.filter((s) => tabOf(s, now) === tab) ?? [];
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} top>
-      <T tone="h1">매칭</T>
+      <TopBar>
+        <T tone="h1">매칭</T>
+      </TopBar>
       {/* Another member must not see the state of the previous one. */}
       <OpenCupids key={me?.id} />
       {today.map((s) => (

@@ -1,5 +1,6 @@
 import { View } from "react-native";
 import { CardRail } from "@/components/MeetupCard";
+import { TopBar } from "@/components/TopBar";
 import { NavRow, Screen, Status, T } from "@/components/ui";
 import { api } from "@/lib/session";
 import { useLoad } from "@/lib/useLoad";
@@ -8,7 +9,9 @@ export default function Recommend() {
   const { data, error, onRefresh, refreshing, reload } = useLoad(api.recommendations);
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} top>
-      <T tone="h1">추천</T>
+      <TopBar>
+        <T tone="h1">추천</T>
+      </TopBar>
       <View>
         <NavRow href="/bookmarks" label="찜한 모임" note="관심 있어 저장한 모임" />
         <NavRow href="/waitlist" label="대기 등록" note="자리가 나면 알려드려요" />

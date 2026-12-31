@@ -1,10 +1,11 @@
-import { couponLabel, formatDate, formatDateTime, formatWon, GENDER_NAMES } from "@hanbakwi/domain";
-import { useFocusEffect, useRouter } from "expo-router";
+import { couponLabel, formatDateTime, formatWon, GENDER_NAMES } from "@hanbakwi/domain";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { AppState, Linking, Platform, Pressable, TextInput, View } from "react-native";
+import { AppState, Linking, Platform, TextInput, View } from "react-native";
 import { SignInGate } from "@/components/SignInGate";
+import { TopBar } from "@/components/TopBar";
 import { Bill, Box, Button, Check, colors, NavRow, Screen, styles, T } from "@/components/ui";
-import { hasPushPermission, meetupHref, requestPushPermission } from "@/lib/push";
+import { hasPushPermission, requestPushPermission } from "@/lib/push";
 import { api, errorMessage, registerPush, useSession } from "@/lib/session";
 
 export default function My() {
@@ -22,7 +23,6 @@ function Profile() {
   const [consentError, setConsentError] = useState<string | null>(null);
   const [consentBusy, setConsentBusy] = useState(false);
   const [pushAllowed, setPushAllowed] = useState(true);
-  const router = useRouter();
   useFocusEffect(
     useCallback(() => {
       refresh().catch((e) => setError(errorMessage(e)));
@@ -69,12 +69,14 @@ function Profile() {
 
   return (
     <Screen top>
-      <View>
-        <T tone="h1">{me.name}님</T>
-        <T tone="muted">
-          {me.birthYear}년생 · {GENDER_NAMES[me.gender]} · {me.jobGroup}
-        </T>
-      </View>
+      <TopBar>
+        <View>
+          <T tone="h1">{me.name}님</T>
+          <T tone="muted">
+            {me.birthYear}년생 · {GENDER_NAMES[me.gender]} · {me.jobGroup}
+          </T>
+        </View>
+      </TopBar>
       {me.restriction.active && (
         <T tone="warn">
           {me.restriction.until
@@ -137,7 +139,7 @@ function Profile() {
         </T>
         {consented && !pushAllowed && (
           <>
-            <T tone="muted">휴대폰 알림이 꺼져 있어서, 할인 소식은 이 화면에서만 볼 수 있어요.</T>
+            <T tone="muted">휴대폰 알림이 꺼져 있어서, 할인 소식은 알림 목록에서만 볼 수 있어요.</T>
             {Platform.OS !== "web" && (
               <Button
                 label="휴대폰 알림 켜기"
@@ -151,25 +153,6 @@ function Profile() {
         )}
         {consentError && <T tone="warn">{consentError}</T>}
       </Box>
-      {me.notifications.length === 0 && <T tone="muted">새로운 알림이 없어요.</T>}
-      {me.notifications.map(({ createdAt, id, meetupId, scheduleId, text }) => {
-        const body = (
-          <Box>
-            <T>{text}</T>
-            <T tone="muted">{formatDate(createdAt)}</T>
-          </Box>
-        );
-        if (!meetupId) return <View key={id}>{body}</View>;
-        return (
-          <Pressable
-            accessibilityRole="link"
-            key={id}
-            onPress={() => router.push(meetupHref({ meetupId, scheduleId }))}
-          >
-            {body}
-          </Pressable>
-        );
-      })}
       <Button label="로그아웃" light onPress={signOut} />
     </Screen>
   );

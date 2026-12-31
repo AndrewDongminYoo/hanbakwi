@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { CardRail } from "@/components/MeetupCard";
 import { TableArt } from "@/components/TableArt";
+import { TopBar } from "@/components/TopBar";
 import { Button, Screen, Status, T } from "@/components/ui";
 import { api, useSession } from "@/lib/session";
 import { useLoad } from "@/lib/useLoad";
@@ -13,9 +14,11 @@ export default function Home() {
   const { data, error, onRefresh, refreshing, reload } = useLoad(api.home);
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} top>
-      <T style={{ fontWeight: "800" }} tone="h2">
-        {BRAND}
-      </T>
+      <TopBar>
+        <T style={{ fontWeight: "800" }} tone="h2">
+          {BRAND}
+        </T>
+      </TopBar>
       <TableArt aspectRatio={1.4} id="hero-3" radius={24} />
       <View style={{ gap: 10 }}>
         <T tone="h1">한 테이블에서,{"\n"}모두와 한 번씩.</T>

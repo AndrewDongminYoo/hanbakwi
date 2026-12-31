@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@hanbakwi/domain": "workspace:*",
+    "@react-native-vector-icons/ionicons": "^14.0.3",
     "expo": "^58.1.5",
     "expo-camera": "~58.0.15",
     "expo-constants": "~58.0.16",

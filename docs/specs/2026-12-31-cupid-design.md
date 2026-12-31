@@ -81,7 +81,7 @@ This section is **(call)**.
 - The price is 30,000 KRW. This was requested.
 - The member can pay with credit, and the rest is simulated cash, as for a meetup. Coupons do not apply **(call)**.
 - The request names the cash that the screen showed. When the balance changed and the cash is different, the server refuses it and takes nothing **(call)**. The server first looks for a Cupid that this member already sent for this conversation. Only a new one gets this check, because the first send itself can have used the credit.
-- Every transaction that reads the balance, also the one for a meetup, first returns the amounts of this member's Cupids that are due at the time of this transaction **(call)**. The settlement before the request uses an earlier time, and a deadline can lie between the two.
+- Every payment, also the one for a meetup, first settles everything that is due at the time of its transaction, also the amounts of Cupids **(call)**. The settlement before the request uses an earlier time, and a deadline can lie between the two.
 - Before the payment, the screen says what happens in each case, and that a sent Cupid cannot be taken back **(call)**.
 
 ### Answer
@@ -146,7 +146,8 @@ The layout and the final wording belong to the builder. This section is **(call)
 4. **"매칭" tab.** A box at the top while an open Cupid waits for an answer, with the time that is left. Without it, a member who does not read the notifications could miss the week.
 5. **"마이" tab.** The balance of the credit is there today and shows the refund.
 
-The web site shows nothing about Cupids, as for the results.
+The web site has no list of Cupids and no action for them, as for the results.
+The notifications and the FAQ appear there too, because the site and the app share them, and the notification about an accept names the app.
 
 ## Data
 

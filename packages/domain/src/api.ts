@@ -1,5 +1,6 @@
 import type { AnswerInput, ImpressionId, Relation } from "./answers.ts";
 import type { BlockReason, Payment, Refund } from "./booking.ts";
+import type { ReceivedState, SentState } from "./cupids.ts";
 import type { PickPhase } from "./matching.ts";
 import type { Restriction } from "./penalties.ts";
 import type { Profile, ProfileCard } from "./profile.ts";
@@ -277,7 +278,8 @@ export interface DayView {
     people: Array<{
       birthBand: string;
       /** Only for a mutual choice while `contactsOpen`. */
-      contact: { name: string; phone: string } | null;
+      contact: Contact | null;
+      cupid: CupidAction;
       id: string;
       /** What the other person gave to the member. */
       impressions: ImpressionId[];
@@ -305,6 +307,59 @@ export interface DayView {
   /** The connection of this round that somebody ended early. */
   ended: { id: string; number: number } | null;
 }
+
+/** The other person of a Cupid, as in the results. */
+export interface CupidPerson {
+  birthBand: string;
+  jobGroup: string;
+  metAt: number;
+  number: number;
+  /** Of the meetup. */
+  title: string;
+}
+
+export interface Contact {
+  name: string;
+  phone: string;
+}
+
+export interface SentCupid {
+  /** Only for 7 days after an accept. */
+  contact: Contact | null;
+  id: string;
+  /** Until the deadline, or until the contact ends. 0 when nothing is running. */
+  leftMs: number;
+  person: CupidPerson;
+  price: number;
+  state: SentState;
+  /** The deadline, or the end of the contact after an accept. */
+  until: number;
+}
+
+export interface ReceivedCupid extends Omit<SentCupid, "state"> {
+  /** The introduction and the ideal type, only before an accept. */
+  profile: Profile | null;
+  /** One that is over without an accept is not in the list. */
+  state: Exclude<ReceivedState, "over">;
+}
+
+/** Newest first. */
+export interface Cupids {
+  /** The time of the server for this answer. */
+  at: number;
+  received: ReceivedCupid[];
+  sent: SentCupid[];
+}
+
+export interface CupidInput {
+  connectionId: string;
+  /** The amount on the screen. The server refuses another one. */
+  expectedCash: number;
+  useCredit: boolean;
+}
+
+/** What the member can do about a person in the results, or what happened already. */
+export type CupidAction = SentState | "possible" | "received" | null;
 
 /** What other people said about the member. It has only numbers, and nothing about one person. */
 export interface ImpressionReport {
@@ -360,9 +415,11 @@ export interface ClientOptions {
   baseUrl: string;
   /** Bearer token for clients without cookies. */
   getToken?: () => string | null;
+  /** Called with the token of a request that the server refused because its session is over. */
+  onSignedOut?: (token: string | null) => void;
 }
 
-export function createClient({ baseUrl, getToken }: ClientOptions) {
+export function createClient({ baseUrl, getToken, onSignedOut }: ClientOptions) {
   async function call<T>(
     method: string,
     path: string,
@@ -385,6 +442,8 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
         method,
         signal: abort.signal,
       });
+      // Before the body, which can be slow or lost.
+      if (response.status === 401) onSignedOut?.(token ?? null);
       data = await response.json().catch((error: unknown) => {
         // A lost or broken body must not look like the answer `null`.
         if (response.ok) throw error;
@@ -406,6 +465,7 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
   }
   type Ok = { ok: true };
   return {
+    acceptCupid: (id: string) => call<Cupids>("POST", `/cupids/${id}/accept`, {}, DAY_TIMEOUT),
     adminLogin: (password: string) => call<Ok>("POST", "/admin/login", { password }),
     adminLogout: () => call<Ok>("POST", "/admin/logout", {}),
     bookmark: (meetupId: string, on: boolean) =>
@@ -428,8 +488,10 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
       consents: string[];
       expectedCash: number;
     }) => call<OrderView>("POST", "/orders", input),
+    cupids: () => call<Cupids>("GET", "/cupids", undefined, DAY_TIMEOUT),
     day: (scheduleId: string) =>
       call<DayView>("GET", `/days/${scheduleId}`, undefined, DAY_TIMEOUT),
+    declineCupid: (id: string) => call<Cupids>("POST", `/cupids/${id}/decline`, {}, DAY_TIMEOUT),
     deleteNote: (scheduleId: string, connectionId: string) =>
       call<DayView>("DELETE", `/days/${scheduleId}/notes/${connectionId}`, undefined, DAY_TIMEOUT),
     endConnection: (scheduleId: string, id: string) =>
@@ -463,6 +525,7 @@ export function createClient({ baseUrl, getToken }: ClientOptions) {
         input,
         DAY_TIMEOUT
       ),
+    sendCupid: (input: CupidInput) => call<Cupids>("POST", "/cupids", input, DAY_TIMEOUT),
     sendOffers: (input: OfferInput) => call<OfferResult>("POST", "/admin/offers", input),
     setAdConsent: (on: boolean) => call<Ok>(on ? "PUT" : "DELETE", "/ad-consent"),
     startRounds: (scheduleId: string) =>

@@ -61,3 +61,28 @@ test("an answer without a readable body is a network error, but null is a valid 
   answer("null");
   assert.equal(await client.me(), null);
 });
+
+test("a refusal because the session is over is told to the app, and no other one", async () => {
+  const told: Array<string | null> = [];
+  const client = createClient({
+    baseUrl: "http://test",
+    getToken: () => "old",
+    onSignedOut: (token) => told.push(token),
+  });
+  for (const [status, expected] of [
+    [401, ["old"]],
+    [404, ["old"]],
+    [500, ["old"]],
+    [401, ["old", "old"]],
+  ] as const) {
+    globalThis.fetch = async () => new Response("{}", { status });
+    await assert.rejects(client.day("s"), ApiError);
+    assert.deepEqual(told, expected);
+  }
+  // The body of the refusal never arrives.
+  globalThis.fetch = async () =>
+    ({ json: () => new Promise(() => {}), ok: false, status: 401 }) as unknown as Response;
+  void client.me();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(told.length, 3);
+});

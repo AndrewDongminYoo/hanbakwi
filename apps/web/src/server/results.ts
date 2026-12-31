@@ -1,6 +1,7 @@
 import {
   birthBand,
   CONTACT_MS,
+  CUPID_SEND_MS,
   hasRounds,
   IMPRESSIONS,
   meetupEnd,
@@ -12,7 +13,8 @@ import {
 import { PARTNER_SQL } from "./answers.ts";
 import type { User } from "./auth.ts";
 import { DAY_SQL, loadCheckIn, type Day } from "./check-in.ts";
-import { transaction, type Db } from "./db.ts";
+import { cupidActions } from "./cupids.ts";
+import { joinTransaction, type Db } from "./db.ts";
 import { all, notify, run } from "./service.ts";
 
 /** The only part of the day view with the choices and impressions of other people. */
@@ -47,24 +49,34 @@ export function resultsOf(db: Db, user: User, day: Day, now: number): DayView["r
     day.id,
     user.id
   );
-  const people = rows.flatMap((r) => {
+  const met = rows.flatMap((r) => {
     const relation = relationOf(r.mine, r.theirs);
-    if (relation === null) return [];
+    return relation === null
+      ? []
+      : { ...r, contactOpen: relation === "both" && contactsOpen, relation };
+  });
+  const cupids = cupidActions(db, user, met, cupidsOpen(day, now), now);
+  const people = met.map((r) => {
     const given = JSON.parse(r.impressions ?? "[]") as string[];
     return {
       birthBand: birthBand(r.birthYear),
-      contact: relation === "both" && contactsOpen ? { name: r.name, phone: r.phone } : null,
+      contact: r.contactOpen ? { name: r.name, phone: r.phone } : null,
+      cupid: cupids.get(r.id) ?? null,
       id: r.id,
       impressions: IMPRESSIONS.map((i) => i.id).filter((id) => given.includes(id)),
       jobGroup: r.jobGroup,
       metAt: r.metAt,
       number: r.number,
-      relation,
+      relation: r.relation,
       round: r.round,
     };
   });
   return { contactsOpen, contactsUntil, people };
 }
+
+/** Whether the time to send a new Cupid is not over. */
+export const cupidsOpen = (day: Day, now: number): boolean =>
+  now < releaseAt(meetupEnd(day), day.leftAt) + CUPID_SEND_MS;
 
 /**
  * Tells each member with a conversation once that the results are open. The text
@@ -76,7 +88,7 @@ export function announceResults(db: Db, now: number): void {
       (day) => now >= releaseAt(meetupEnd(day), day.leftAt)
     );
   if (due().length === 0) return;
-  transaction(db, () => {
+  joinTransaction(db, () => {
     for (const day of due()) {
       run(db, "UPDATE schedules SET results_announced = 1 WHERE id = ?", day.id);
       for (const person of all<{ id: string }>(

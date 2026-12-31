@@ -231,6 +231,7 @@ test("a mutual choice gives both the contact at the release, and not before it",
     r.a.clock.now = release;
     const person = {
       birthBand: "90년대 초반",
+      cupid: null,
       id,
       jobGroup: "개발·데이터",
       metAt: START,
@@ -260,7 +261,7 @@ test("the contact ends exactly 24 hours after the release, and the rest stays", 
   const after = await r.m.day(man.token);
   assert.deepEqual(
     [after.results?.contactsOpen, after.results?.people],
-    [false, last?.people.map((p) => ({ ...p, contact: null }))]
+    [false, last?.people.map((p) => ({ ...p, contact: null, cupid: "possible" }))]
   );
   assert.equal(after.notes[0]?.text, NOTE);
   assert.ok(!has(JSON.stringify(after), contactOf(20)));

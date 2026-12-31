@@ -28,6 +28,8 @@ test("a request of the meetup day fails when the network is silent", async () =>
       () => client.checkIn("s", "123456"),
       () => client.venue("s"),
       () => client.startRounds("s"),
+      () => client.me(true),
+      () => client.seeNotifications(1),
     ]) {
       const result = request().then(
         () => null,
@@ -40,6 +42,26 @@ test("a request of the meetup day fails when the network is silent", async () =>
       assert.equal(error.code, "network");
     }
   }
+});
+
+test("a slow answer about the member is no error after a change", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const client = createClient({ baseUrl: "http://test" });
+  globalThis.fetch = (_, init) =>
+    Promise.race([
+      aborted(init?.signal),
+      new Promise<Response>((resolve) => {
+        setTimeout(() => resolve(new Response("null")), 10_000);
+      }),
+    ]);
+  const result = client.me().then(
+    (me) => me,
+    (e: unknown) => e
+  );
+  mock.timers.tick(8000);
+  await new Promise((resolve) => setImmediate(resolve));
+  mock.timers.tick(2000);
+  assert.equal(await result, null);
 });
 
 test("an answer without a readable body is a network error, but null is a valid answer", async () => {

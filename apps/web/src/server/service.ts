@@ -458,7 +458,28 @@ export function me(db: Db, user: User, now: number): Me {
       user.id
     ),
     restriction: restrictionAt(loadPenalties(db, user.id), now),
+    unread:
+      one<{ n: number }>(
+        db,
+        `SELECT count(*) AS n FROM notifications n JOIN users u ON u.id = n.user_id
+        WHERE u.id = ? AND n.id > u.seen_notification`,
+        user.id
+      )?.n ?? 0,
   };
+}
+
+/**
+ * The marker is an ID, because a notification can have a time before the last visit. It only
+ * grows, and only to a notification that exists, so that a wrong ID hides no later one.
+ */
+export function seeNotifications(db: Db, user: User, lastId: number): void {
+  run(
+    db,
+    `UPDATE users SET seen_notification = max(seen_notification, coalesce(
+      (SELECT max(id) FROM notifications WHERE user_id = users.id AND id <= ?), 0)) WHERE id = ?`,
+    lastId,
+    user.id
+  );
 }
 
 export function setAdConsent(db: Db, user: User, on: boolean, now: number): void {

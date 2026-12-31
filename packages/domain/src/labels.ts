@@ -32,6 +32,11 @@ export function formatLeft(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/** The name of the bell for a screen reader, because the bell shows only a dot. */
+export function notificationsLabel(unread: number): string {
+  return unread > 0 ? `알림, 읽지 않은 알림 ${unread}개` : "알림";
+}
+
 /** Tells the member what cancelling now will cost, before they confirm. */
 export function cancelWarning(
   kind: PenaltyKind | null,

@@ -274,6 +274,11 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ],
   [
     "POST",
+    /^\/notifications\/seen$/,
+    (c) => (service.seeNotifications(c.db, member(c), amount(c.body.lastId)), done),
+  ],
+  [
+    "POST",
     /^\/orders$/,
     (c) =>
       service.createOrder(

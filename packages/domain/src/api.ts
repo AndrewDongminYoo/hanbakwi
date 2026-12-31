@@ -29,6 +29,8 @@ export interface Me {
     scheduleId: string | null;
     createdAt: number;
   }>;
+  /** All notifications that the member did not see, also those beyond the list. */
+  unread: number;
 }
 
 export interface Review {
@@ -501,7 +503,12 @@ export function createClient({ baseUrl, getToken, onSignedOut }: ClientOptions) 
     markWrong: (scheduleId: string, id: string) =>
       call<DayView>("POST", `/days/${scheduleId}/connections/${id}/wrong`, {}, DAY_TIMEOUT),
     matches: () => call<MatchSession[]>("GET", "/matches"),
-    me: () => call<Me | null>("GET", "/me"),
+    /**
+     * Only a repeated load has a time limit. After a completed change, such as a sign-in with a
+     * code that works once, a slow answer must not look like a failure of the change.
+     */
+    me: (repeated = false) =>
+      call<Me | null>("GET", "/me", undefined, repeated ? DAY_TIMEOUT : undefined),
     meetup: (id: string) => call<MeetupDetail>("GET", `/meetups/${id}`),
     meetups: (query: string) => call<MeetupList>("GET", `/meetups${query ? `?${query}` : ""}`),
     orders: () => call<OrderView[]>("GET", "/orders"),
@@ -518,6 +525,9 @@ export function createClient({ baseUrl, getToken, onSignedOut }: ClientOptions) 
     reviews: () => call<Review[]>("GET", "/reviews"),
     roster: (scheduleId: string) => call<Roster>("GET", `/schedules/${scheduleId}/roster`),
     saveProfile: (input: Profile) => call<Profile>("POST", "/profile", input),
+    /** `lastId` is the newest notification that the member saw. */
+    seeNotifications: (lastId: number) =>
+      call<Ok>("POST", "/notifications/seen", { lastId }, DAY_TIMEOUT),
     sendAnswer: (scheduleId: string, connectionId: string, input: AnswerInput) =>
       call<DayView>(
         "POST",

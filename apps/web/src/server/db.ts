@@ -6,7 +6,7 @@ import { seed } from "./seed.ts";
 export type Db = DatabaseSync;
 
 /** The schema has no migrations. Raise this number with every change to it. */
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 const SCHEMA = `
 CREATE TABLE users (
@@ -14,7 +14,7 @@ CREATE TABLE users (
   birth_year INTEGER NOT NULL, gender TEXT NOT NULL CHECK (gender IN ('male','female')),
   job_group TEXT NOT NULL, invite_code TEXT NOT NULL UNIQUE, invited_by TEXT REFERENCES users(id),
   invite_rewarded INTEGER NOT NULL DEFAULT 0, npc INTEGER NOT NULL DEFAULT 0,
-  ad_consent_at INTEGER
+  ad_consent_at INTEGER, seen_notification INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE profiles (user_id TEXT PRIMARY KEY REFERENCES users(id), introduction TEXT NOT NULL, ideal_type TEXT NOT NULL);
 CREATE TABLE login_codes (phone TEXT PRIMARY KEY, code TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
@@ -49,6 +49,7 @@ CREATE TABLE penalties (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES
 CREATE TABLE bookmarks (user_id TEXT NOT NULL REFERENCES users(id), meetup_id TEXT NOT NULL REFERENCES meetups(id), PRIMARY KEY (user_id, meetup_id));
 CREATE TABLE waitlist (user_id TEXT NOT NULL REFERENCES users(id), schedule_id TEXT NOT NULL REFERENCES schedules(id), PRIMARY KEY (user_id, schedule_id));
 CREATE TABLE notifications (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), text TEXT NOT NULL, meetup_id TEXT, schedule_id TEXT, created_at INTEGER NOT NULL);
+CREATE INDEX notifications_member ON notifications (user_id, id);
 CREATE TABLE offers (
   id TEXT PRIMARY KEY, schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id),
   coupon_id TEXT NOT NULL REFERENCES coupons(id), created_at INTEGER NOT NULL,

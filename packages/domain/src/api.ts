@@ -16,6 +16,11 @@ export interface Me {
   jobGroup: string;
   /** When the member agreed to advertising, or null. */
   adConsentAt: number | null;
+  /**
+   * Milliseconds until the app must block screen captures: 0 while a meetup is in progress, and
+   * null without one.
+   */
+  captureBlockInMs: number | null;
   credit: number;
   coupons: Coupon[];
   inviteCode: string;

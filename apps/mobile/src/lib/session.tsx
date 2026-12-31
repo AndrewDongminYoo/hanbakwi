@@ -1,4 +1,4 @@
-import { ApiError, createClient, type Me } from "@hanbakwi/domain";
+import { ApiError, createClient, type Me, type Moment } from "@hanbakwi/domain";
 import Constants from "expo-constants";
 import {
   createContext,
@@ -67,6 +67,8 @@ export function errorMessage(error: unknown): string {
 }
 
 interface Session {
+  /** When the app sent the request that `me` answers. Each answer has its own object. */
+  askedAt: Moment | null;
   me: Me | null;
   /** A `repeated` load has a time limit, so that a silent network does not stop the loop. */
   refresh: (repeated?: boolean) => Promise<void>;
@@ -74,27 +76,30 @@ interface Session {
   signOut: () => Promise<void>;
 }
 
+const NOBODY = { askedAt: null, me: null };
+
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [me, setMe] = useState<Me | null>(null);
+  const [{ askedAt, me }, setMember] = useState<Pick<Session, "askedAt" | "me">>(NOBODY);
   const [ready, setReady] = useState(false);
 
   const refresh = useCallback(async (repeated = false) => {
     const [used, before] = [token, ended];
     const request = ++asked;
+    const sentAt = { steady: performance.now(), wall: Date.now() };
     const next = used ? await api.me(repeated) : null;
     // A slow answer must not replace the one to a later request.
     if (used !== token || before !== ended || request < shown) return;
     shown = request;
-    setMe(next);
+    setMember(next ? { askedAt: sentAt, me: next } : NOBODY);
   }, []);
 
   // Without a member, nothing of the old session stays in memory, also without a network.
   useEffect(() => {
     forgetMember = () => {
       ended += 1;
-      setMe(null);
+      setMember(NOBODY);
     };
   }, []);
 
@@ -128,6 +133,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Session>(
     () => ({
+      askedAt,
       me,
       refresh,
       async signIn(next) {
@@ -142,10 +148,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await api.logout().catch(() => tokenStorage.write(ended, ENDED_KEY));
         token = null;
         await tokenStorage.write(null);
-        setMe(null);
+        setMember(NOBODY);
       },
     }),
-    [me, refresh]
+    [askedAt, me, refresh]
   );
   // Screens load data as soon as they mount, so the saved token must be in place first.
   return <SessionContext.Provider value={value}>{ready ? children : null}</SessionContext.Provider>;

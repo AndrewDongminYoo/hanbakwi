@@ -55,6 +55,19 @@ export function loadDay(db: Db, id: string): Day {
   return day;
 }
 
+/** From the time when the check-in opens until the end, also for a member who does not check in. */
+export function captureBlockIn(db: Db, user: User, now: number): number | null {
+  const waits = all<Day>(
+    db,
+    `${DAY_SQL} WHERE s.state = 'confirmed'
+    AND s.id IN (SELECT schedule_id FROM orders WHERE user_id = ? AND status = 'paid')`,
+    user.id
+  )
+    .filter((day) => now < meetupEnd(day))
+    .map((day) => Math.max(0, day.startsAt - CHECK_IN_OPENS_MS - now));
+  return waits.length ? Math.min(...waits) : null;
+}
+
 /** Six digits that change with every step of `CODE_MS`. */
 export function checkInCode(secret: string, now: number): string {
   const step = String(Math.floor(now / CODE_MS));

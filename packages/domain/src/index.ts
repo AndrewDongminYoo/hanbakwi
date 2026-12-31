@@ -5,6 +5,7 @@ export * from "./booking.ts";
 export * from "./catalog.ts";
 export * from "./connections.ts";
 export * from "./content.ts";
+export * from "./cupids.ts";
 export * from "./day-state.ts";
 export * from "./labels.ts";
 export * from "./matching.ts";

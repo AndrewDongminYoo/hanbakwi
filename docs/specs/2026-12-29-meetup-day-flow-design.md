@@ -34,7 +34,7 @@ A member then decides about a person directly after the conversation, and not fr
 ## Non-goals
 
 - The content of the profile (issue #3) and the list of conversation topics (issue #5).
-- Cupid (issue #8). Changed on 2026-12-30, as requested: how impressions are shown is now in "Release".
+- Cupid (issue #8). Added on 2026-12-31: it has its own design, `docs/specs/2026-12-31-cupid-design.md`. Changed on 2026-12-30, as requested: how impressions are shown is now in "Release".
 - The layout of the results screen (issue #9). Changed on 2026-12-30: "Release" fixes what it shows and when.
 - Offline synchronization, or a connection that is added after its round **(call)**.
 - Pause, extension or restart of a round by the operator **(call)**.
@@ -45,7 +45,7 @@ A member then decides about a person directly after the conversation, and not fr
 
 The project fails if any of these is true, even if everything else works:
 
-- The server returns a member's profile to a person who is not connected to that member now, or a phone shows it longer than the delay in "Privacy limit" allows.
+- The server returns a member's profile to a person who is not connected to that member now, or a phone shows it longer than the delay in "Privacy limit" allows. Added on 2026-12-31: the only exception is the profile of the sender of a Cupid. See "Privacy limit".
 - In a rotation meetup, a name, a phone number, a choice or an impression is visible to the other person before the release. Changed on 2026-12-30, as requested: the release is no longer 10 minutes after the end. See "Release".
 - A note is returned to anybody except the account that wrote it.
 - A member who checked in on time gets a penalty, or anybody gets a no-show record for a rotation meetup that the operator never started.
@@ -293,6 +293,11 @@ The app never stores the profile on the phone, and hides it in each of these cas
 After an early end or a wrong mark, the other phone can therefore show the profile for at most 10 seconds, also when it is offline.
 A screenshot or a photo of the screen cannot be prevented.
 
+Added on 2026-12-31, with the Cupid design: a person who received a Cupid sees the introduction and the ideal type of its sender without a connection.
+This is only for this one person, and only until an accept or the deadline of the Cupid.
+The sender agrees to it with the send, and never sees the profile of the other person through a Cupid.
+The app hides this profile at the deadline also without a network.
+
 ### Offline phones
 
 The server is the only record, and nothing is synchronized later **(call)**.
@@ -397,8 +402,9 @@ The details below are **(call)**.
 
 - The operator can confirm from the end of the last round until 50 minutes after it, because a later confirmation could not make the release earlier. It cannot be undone, and a second one returns the first one.
 - A confirmation changes only the release. The end of the meetup, the arrival penalties and the 30 days of a note do not change.
-- The results also show the number, the birth-year band, the job group and the time of the connection. They never show the introduction or the ideal type.
+- The results also show the number, the birth-year band, the job group and the time of the connection. They never show the introduction or the ideal type. Added on 2026-12-31: they show whether the member can send a Cupid, or its state.
 - From exactly 24 hours after the release, the server returns no name and no phone number, and the app hides them also without a network. The rest of the results stays.
+- Added on 2026-12-31: this limit stays for the results. An accepted Cupid is a separate permission for the contact: for 7 days after the accept, for the same two people, and only in the list of the Cupids.
 - A member who did not check in has no results, and the app says so.
 - Each member with a conversation that is not marked as wrong gets the same notification in the app, with or without a match. It has the time of the release, and the first request after the release writes it. It is not a push.
 
@@ -536,6 +542,7 @@ Therefore a rotation meetup has no result between step 2 and step 4, and the app
 `evening` keeps its result in every version.
 
 Issue #8 decides what Cupid does.
+Added on 2026-12-31: the result is `docs/specs/2026-12-31-cupid-design.md`, and issue #10 builds it.
 Changed on 2026-12-30, as requested: step 4 also releases the impressions, with their author, and does not wait for issue #8.
 
 ## Done when

@@ -39,7 +39,7 @@ export const EMPTY_DAY = {
   pausedAt: null,
 };
 
-const later = (a: Moment, b: Moment) => a.steady > b.steady;
+export const later = (a: Moment, b: Moment) => a.steady > b.steady;
 
 /**
  * Takes an answer only when the server gave it after the shown one. The order
@@ -86,8 +86,8 @@ export const paused = <T extends DayFacts>(state: DayState<T>, at: Moment): DayS
   pausedAt: at,
 });
 
-/** The time since the request of the shown answer was sent. */
-export function sinceSent(answer: DayAnswer<DayFacts>, now: Moment): number {
+/** The time since the request of an answer was sent. */
+export function sinceSent(answer: { receivedAt: Moment; sentAt: Moment }, now: Moment): number {
   const { receivedAt, sentAt } = answer;
   const received = elapsed(sentAt, receivedAt);
   // The time of the screen can be older than the answer. Its wall clock then says

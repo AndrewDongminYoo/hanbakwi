@@ -64,7 +64,8 @@ import {
 import { deleteExpiredNotes } from "./answers.ts";
 import { hash, type User } from "./auth.ts";
 import { loadCheckIn, loadDay, settleArrivals } from "./check-in.ts";
-import { transaction, type Db } from "./db.ts";
+import { returnDueCupids } from "./cupids.ts";
+import { joinTransaction, transaction, type Db } from "./db.ts";
 import { announceResults } from "./results.ts";
 
 type Param = number | string | null;
@@ -198,21 +199,28 @@ const loadCoupons = (db: Db, userId: string, now: number) =>
     userId,
     now
   );
-const creditBalance = (db: Db, userId: string) =>
+export const creditBalance = (db: Db, userId: string) =>
   one<{ total: number }>(
     db,
     "SELECT coalesce(sum(amount), 0) AS total FROM credits WHERE user_id = ?",
     userId
   )?.total ?? 0;
 
-function addCredit(db: Db, userId: string, amount: number, orderId: string, now: number): void {
+export function addCredit(
+  db: Db,
+  userId: string,
+  amount: number,
+  cause: { cupidId: string } | { orderId: string },
+  now: number
+): void {
   if (amount !== 0)
     run(
       db,
-      "INSERT INTO credits (user_id, amount, order_id, created_at) VALUES (?, ?, ?, ?)",
+      "INSERT INTO credits (user_id, amount, order_id, cupid_id, created_at) VALUES (?, ?, ?, ?, ?)",
       userId,
       amount,
-      orderId,
+      "orderId" in cause ? cause.orderId : null,
+      "cupidId" in cause ? cause.cupidId : null,
       now
     );
 }
@@ -252,6 +260,7 @@ export function settle(db: Db, now: number): void {
   settleStates(db, now);
   settleArrivals(db, now);
   announceResults(db, now);
+  returnDueCupids(db, now);
   deleteExpiredNotes(db, now);
 }
 
@@ -265,7 +274,7 @@ function settleStates(db: Db, now: number): void {
       .map((r) => toSchedule(r, now))
       .filter((s) => settledState(s, now) !== "open");
   if (due().length === 0) return;
-  transaction(db, () => {
+  joinTransaction(db, () => {
     for (const s of due()) {
       const state = settledState(s, now);
       const title = loadMeetup(db, s.meetupId).title;
@@ -686,11 +695,14 @@ export function createOrder(
   db: Db,
   user: User,
   input: QuoteInput & { consents: string[]; expectedCash: number },
-  now: number
+  clock: () => number
 ): OrderView {
   if (!CONSENTS.every((c) => input.consents.includes(c.id)))
     throw new ApiError(400, "consent", "필수 동의사항을 확인해 주세요.");
   return transaction(db, () => {
+    const now = clock();
+    // A time limit can lie between the settlement of the request and this transaction.
+    settle(db, now);
     const s = loadSchedule(db, input.scheduleId, now);
     const reason = blockReason(s, user, {
       alreadyApplied: hasActiveOrder(db, user, s.id),
@@ -727,7 +739,7 @@ export function createOrder(
         input.couponId,
         payment.couponDiscount
       );
-    addCredit(db, user.id, -payment.creditUsed, id, now);
+    addCredit(db, user.id, -payment.creditUsed, { orderId: id }, now);
     run(db, "DELETE FROM waitlist WHERE user_id = ? AND schedule_id = ?", user.id, s.id);
     if (s.state === "confirmed") {
       notify(
@@ -773,7 +785,7 @@ function refund(db: Db, orderId: string, status: OrderStatus, percent: number, n
     amount.credit,
     o.id
   );
-  addCredit(db, o.user_id, amount.credit, o.id, now);
+  addCredit(db, o.user_id, amount.credit, { orderId: o.id }, now);
   if (amount.restoresCoupon) run(db, "UPDATE coupons SET order_id = NULL WHERE order_id = ?", o.id);
   if (percent === 100) {
     // The friend paid nothing in the end, so an unused reward goes back and can be earned again.
@@ -864,7 +876,7 @@ export function changeOrder(
       credit,
       id
     );
-    addCredit(db, user.id, credit, id, now);
+    addCredit(db, user.id, credit, { orderId: id }, now);
     announceSeat(db, before, user.gender, now);
     return toOrderView(loadOrder(db, user, id), [], now);
   });

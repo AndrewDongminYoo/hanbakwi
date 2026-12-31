@@ -1,11 +1,22 @@
-import { formatDateTime, MAX_PICKS, PICK_WINDOW, type MatchSession } from "@hanbakwi/domain";
+import {
+  cupidLeft,
+  formatDateTime,
+  MAX_PICKS,
+  openCupids,
+  PICK_WINDOW,
+  type CupidAnswer,
+  type MatchSession,
+  type Moment,
+} from "@hanbakwi/domain";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { SignInGate } from "@/components/SignInGate";
 import { Box, Button, Chip, colors, Screen, Sheet, Status, styles, T } from "@/components/ui";
-import { api, errorMessage } from "@/lib/session";
+import { api, errorMessage, useSession } from "@/lib/session";
+import { useCupids } from "@/lib/useCupids";
 import { useLoad } from "@/lib/useLoad";
+import { useNow } from "@/lib/usePoll";
 
 const TABS = [
   ["upcoming", "예정"],
@@ -36,7 +47,29 @@ export default function Matching() {
   );
 }
 
+/** Until the first deadline. After it, this is about the next one. */
+const firstDeadline = (answer: CupidAnswer, now: Moment) =>
+  cupidLeft(answer, openCupids(answer, now)[0]?.leftMs ?? 0, now);
+
+/** Without it, a member who does not read the notifications could miss the deadline. */
+function OpenCupids() {
+  const router = useRouter();
+  const { answer } = useCupids();
+  const now = useNow(answer, firstDeadline);
+  const open = answer ? openCupids(answer, now) : [];
+  const [first] = open;
+  if (!first) return null;
+  return (
+    <Box>
+      <T tone="h2">답을 기다리는 큐피드가 {open.length}개 있어요.</T>
+      <T>{formatDateTime(first.until)}까지 답할 수 있어요.</T>
+      <Button label="큐피드 보기" onPress={() => router.push("/cupids")} />
+    </Box>
+  );
+}
+
 function Sessions() {
+  const { me } = useSession();
   const [tab, setTab] = useState<Tab>("past");
   const wanted = useLocalSearchParams<{ at?: string; tab?: string }>();
   useEffect(() => {
@@ -65,6 +98,8 @@ function Sessions() {
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} top>
       <T tone="h1">매칭</T>
+      {/* Another member must not see the state of the previous one. */}
+      <OpenCupids key={me?.id} />
       {today.map((s) => (
         <Box key={s.scheduleId}>
           <T tone="accent">곧 만나요</T>

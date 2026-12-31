@@ -8,7 +8,6 @@ import {
   failed,
   paused,
   profileLeft,
-  type DayAnswer,
   type DayFacts,
   type DayState,
   type Moment,
@@ -20,9 +19,9 @@ import { errorMessage } from "./session";
 
 const POLL_MS = 5000;
 
-const moment = (): Moment => ({ steady: performance.now(), wall: Date.now() });
+export const moment = (): Moment => ({ steady: performance.now(), wall: Date.now() });
 /** The state is unknown for a short time after the start of the app. */
-const isActive = () =>
+export const isActive = () =>
   AppState.currentState !== "background" && AppState.currentState !== "inactive";
 /** The server answered and refused. Everything else says nothing about the state. */
 export const isRefusal = (error: unknown): boolean =>
@@ -142,14 +141,18 @@ export function useProfileVisible(state: DayState<DayFacts>, active: boolean): b
   return visible;
 }
 
-/** Milliseconds that are left of the shown answer. A timer updates them until they are 0. */
-export function useLeft<T extends DayFacts>(
-  answer: DayAnswer<T> | null,
-  leftAt: (answer: DayAnswer<T>, now: Moment) => number
-): number {
+interface Timed {
+  receivedAt: Moment;
+  sentAt: Moment;
+}
+
+/** The time of the screen. A timer moves it while something of the answer is left. `leftAt` must be memoized. */
+export function useNow<T extends Timed>(
+  answer: T | null,
+  leftAt: (answer: T, now: Moment) => number
+): Moment {
   const [now, setNow] = useState(moment);
-  const left = answer ? leftAt(answer, now) : 0;
-  const running = left > 0;
+  const running = answer !== null && leftAt(answer, now) > 0;
   useEffect(() => {
     if (!answer || !running) return;
     // The last wait is shorter, so that nothing stays on the screen after the end.
@@ -162,5 +165,14 @@ export function useLeft<T extends DayFacts>(
     const subscription = AppState.addEventListener("change", () => setNow(moment()));
     return () => subscription.remove();
   }, [running]);
-  return left;
+  return now;
+}
+
+/** Milliseconds that are left of the shown answer. A timer updates them until they are 0. */
+export function useLeft<T extends Timed>(
+  answer: T | null,
+  leftAt: (answer: T, now: Moment) => number
+): number {
+  const now = useNow(answer, leftAt);
+  return answer ? leftAt(answer, now) : 0;
 }

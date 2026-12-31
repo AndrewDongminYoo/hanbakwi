@@ -17,6 +17,7 @@ import { openDb } from "../src/server/db.ts";
 import { handle } from "../src/server/router.ts";
 import * as service from "../src/server/service.ts";
 import { app, consents, START } from "./app.ts";
+import { meetup } from "./meetup.ts";
 
 test("visitors can browse but cannot see the roster or apply", async () => {
   const a = app();
@@ -193,6 +194,54 @@ test("settlement confirms full meetups and refunds small ones", async () => {
   assert.ok(!list.some((s) => s.id === small.id));
   const full = await a.onDay(token, 2, "m04");
   assert.equal(full.state, "confirmed");
+});
+
+test("an order that crosses the confirmation deadline does not count for it", async () => {
+  for (const [men, state] of [
+    [5, "cancelled"],
+    [6, "confirmed"],
+  ] as const) {
+    const a = app();
+    const token = await a.join(99);
+    const startsAt = START + 5 * DAY;
+    const deadline = kstTime(kstDayNumber(startsAt) - 1, 20);
+    const m = meetup(a, startsAt);
+    a.db.prepare("UPDATE schedules SET state = 'open' WHERE id = 'day'").run();
+    const early = await m.member(1);
+    for (let n = 2; n <= men; n += 1) await m.member(n);
+    for (let n = 20; n < 26; n += 1) await m.member(n, "female");
+    let reads = 0;
+    // The settlement is before the deadline, and everything after it is later.
+    Object.defineProperty(a.clock, "now", {
+      configurable: true,
+      get: () => (reads++ === 0 ? deadline - 1 : deadline + 1),
+    });
+    const order = await a.call<{ code?: string; status?: string }>("POST", "/orders", token, {
+      consents,
+      couponId: null,
+      expectedCash: 0,
+      scheduleId: "day",
+      useCredit: false,
+    });
+    Object.defineProperty(a.clock, "now", { value: deadline + 1, writable: true });
+    await a.call("GET", "/home", null);
+    const row = a.db.prepare("SELECT state FROM schedules WHERE id = 'day'").get();
+    assert.equal(row?.state, state);
+    const notes = async (t: string) => (await a.me(t)).notifications.map((n) => n.text);
+    const orders = async (t: string) =>
+      (await a.call<OrderView[]>("GET", "/orders", t)).data
+        .filter((o) => o.scheduleId === "day")
+        .map((o) => o.status);
+    if (state === "cancelled") {
+      assert.deepEqual([order.status, order.data.code], [409, "cancelled"]);
+      assert.deepEqual(await orders(token), []);
+      assert.deepEqual(await orders(early.token), ["meetupCancelled"]);
+      assert.equal((await notes(early.token)).length, 1);
+    } else {
+      assert.deepEqual([order.status, order.data.status], [200, "paid"]);
+      assert.equal((await notes(token)).filter((t) => t.includes("확정")).length, 1);
+    }
+  }
 });
 
 test("the venue is hidden until the meetup is confirmed", async () => {

@@ -52,9 +52,9 @@ export function profileError(input: Profile, name: string): string | null {
     const limit = PROFILE_LIMITS[part];
     if (profileLength(text) > limit) return `${label} ${limit}자까지 쓸 수 있어요.`;
     if (MOBILE_NUMBER.test(text.normalize("NFKC").replace(SEPARATORS, " ")))
-      return "휴대폰 번호는 쓸 수 없어요. 연락처는 서로 고른 경우에만 공개돼요.";
+      return "휴대폰 번호는 쓸 수 없어요. 연락처는 서로 고르거나 큐피드가 이어진 경우에만 공개돼요.";
     if ([...ownName].length >= MIN_NAME && squash(text).includes(ownName))
-      return "내 이름은 쓸 수 없어요. 이름은 서로 고른 경우에만 공개돼요.";
+      return "내 이름은 쓸 수 없어요. 이름은 서로 고르거나 큐피드가 이어진 경우에만 공개돼요.";
   }
   return null;
 }

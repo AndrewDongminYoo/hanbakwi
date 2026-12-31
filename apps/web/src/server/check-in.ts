@@ -20,7 +20,8 @@ import {
 import { answerState } from "./answers.ts";
 import type { User } from "./auth.ts";
 import { connectionState } from "./connections.ts";
-import { transaction, type Db } from "./db.ts";
+import { returnDueCupids } from "./cupids.ts";
+import { joinTransaction, transaction, type Db } from "./db.ts";
 import { resultsOf } from "./results.ts";
 import { all, one, run } from "./service.ts";
 
@@ -182,6 +183,8 @@ export function currentRound(db: Db, day: Day, userId: string, now: number): num
 
 export function dayView(db: Db, user: User, scheduleId: string, now: number): DayView {
   requireOrder(db, user, scheduleId);
+  // For both people the results end a Cupid at the deadline, so the amount must be back by then.
+  returnDueCupids(db, now);
   const day = loadDay(db, scheduleId);
   const endsAt = meetupEnd(day);
   const mine = loadCheckIn(db, scheduleId, user.id);
@@ -262,7 +265,7 @@ export function settleArrivals(db: Db, now: number): void {
       now
     ).filter((day) => meetupEnd(day) <= now);
   if (due().length === 0) return;
-  transaction(db, () => {
+  joinTransaction(db, () => {
     for (const day of due()) {
       run(db, "UPDATE schedules SET arrivals_settled = 1 WHERE id = ?", day.id);
       if (hasRounds(day.programId) && day.startedAt === null) continue;

@@ -6,7 +6,7 @@ import { seed } from "./seed.ts";
 export type Db = DatabaseSync;
 
 /** The schema has no migrations. Raise this number with every change to it. */
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 const SCHEMA = `
 CREATE TABLE users (
@@ -43,7 +43,8 @@ CREATE TABLE orders (
 CREATE UNIQUE INDEX one_active_order ON orders (user_id, schedule_id) WHERE status = 'paid';
 CREATE INDEX orders_schedule ON orders (schedule_id, status);
 CREATE TABLE coupons (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), label TEXT NOT NULL, percent INTEGER NOT NULL, order_id TEXT REFERENCES orders(id), earned_by_order TEXT REFERENCES orders(id), revoked INTEGER NOT NULL DEFAULT 0, schedule_id TEXT REFERENCES schedules(id), expires_at INTEGER);
-CREATE TABLE credits (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), amount INTEGER NOT NULL, order_id TEXT REFERENCES orders(id), created_at INTEGER NOT NULL);
+CREATE TABLE credits (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), amount INTEGER NOT NULL, order_id TEXT REFERENCES orders(id), cupid_id TEXT REFERENCES cupids(id), created_at INTEGER NOT NULL, CHECK (order_id IS NULL OR cupid_id IS NULL));
+CREATE UNIQUE INDEX one_cupid_refund ON credits (cupid_id) WHERE amount > 0;
 CREATE TABLE penalties (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE bookmarks (user_id TEXT NOT NULL REFERENCES users(id), meetup_id TEXT NOT NULL REFERENCES meetups(id), PRIMARY KEY (user_id, meetup_id));
 CREATE TABLE waitlist (user_id TEXT NOT NULL REFERENCES users(id), schedule_id TEXT NOT NULL REFERENCES schedules(id), PRIMARY KEY (user_id, schedule_id));
@@ -90,6 +91,17 @@ CREATE TABLE notes (
   PRIMARY KEY (connection_id, author_id)
 );
 CREATE INDEX notes_expiry ON notes (expires_at);
+CREATE TABLE cupids (
+  id TEXT NOT NULL PRIMARY KEY, connection_id TEXT NOT NULL REFERENCES connections(id),
+  sender_id TEXT NOT NULL REFERENCES users(id), receiver_id TEXT NOT NULL REFERENCES users(id),
+  price INTEGER NOT NULL, credit_used INTEGER NOT NULL, cash INTEGER NOT NULL,
+  sent_at INTEGER NOT NULL, declined_at INTEGER, accepted_at INTEGER, returned_at INTEGER,
+  UNIQUE (connection_id, sender_id),
+  CHECK (sender_id != receiver_id), CHECK (credit_used + cash = price),
+  CHECK (accepted_at IS NULL OR returned_at IS NULL)
+);
+CREATE INDEX cupids_receiver ON cupids (receiver_id);
+CREATE INDEX cupids_due ON cupids (sent_at) WHERE accepted_at IS NULL AND returned_at IS NULL;
 CREATE TABLE check_in_failures (schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id), at INTEGER NOT NULL);
 CREATE INDEX check_in_failures_member ON check_in_failures (schedule_id, user_id, at);
 CREATE TABLE picks (schedule_id TEXT NOT NULL REFERENCES schedules(id), from_user TEXT NOT NULL REFERENCES users(id), to_user TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (schedule_id, from_user, to_user));
@@ -127,6 +139,10 @@ export function transaction<T>(db: Db, run: () => T): T {
     throw error;
   }
 }
+
+/** Joins a transaction that is already open, and opens one otherwise. */
+export const joinTransaction = <T>(db: Db, run: () => T): T =>
+  db.isTransaction ? run() : transaction(db, run);
 
 const holder = globalThis as typeof globalThis & { hanbakwiDb?: Db };
 

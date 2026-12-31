@@ -27,6 +27,7 @@ import {
 } from "./auth.ts";
 import { checkIn, dayView } from "./check-in.ts";
 import { connect, endConnection, markWrong } from "./connections.ts";
+import { acceptCupid, declineCupid, listCupids, sendCupid } from "./cupids.ts";
 import type { Db } from "./db.ts";
 import { sendOffers } from "./offers.ts";
 import { loadProfile, profileCard, saveProfile } from "./profiles.ts";
@@ -147,6 +148,7 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     (c) => (requireOperator(c), venueView(c.db, id(c), c.now)),
   ],
   ["GET", /^\/bookmarks$/, (c) => service.listBookmarks(c.db, member(c), c.now)],
+  ["GET", /^\/cupids$/, (c) => listCupids(c.db, member(c), c.clock())],
   ["GET", /^\/days\/([\w-]+)$/, (c) => dayView(c.db, member(c), id(c), c.clock())],
   ["GET", /^\/days\/([\w-]+)\/report$/, (c) => loadReport(c.db, member(c), id(c), c.clock())],
   ["GET", /^\/home$/, (c) => service.home(c.db, c.user, c.now)],
@@ -219,6 +221,23 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ],
   [
     "POST",
+    /^\/cupids$/,
+    (c) =>
+      sendCupid(
+        c.db,
+        member(c),
+        {
+          connectionId: text(c.body.connectionId),
+          expectedCash: amount(c.body.expectedCash),
+          useCredit: c.body.useCredit === true,
+        },
+        c.clock
+      ),
+  ],
+  ["POST", /^\/cupids\/([\w-]+)\/accept$/, (c) => acceptCupid(c.db, member(c), id(c), c.clock)],
+  ["POST", /^\/cupids\/([\w-]+)\/decline$/, (c) => declineCupid(c.db, member(c), id(c), c.clock)],
+  [
+    "POST",
     /^\/days\/([\w-]+)\/check-in$/,
     (c) => checkIn(c.db, member(c), id(c), text(c.body.code), c.clock),
   ],
@@ -265,7 +284,7 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
           consents: texts(c.body.consents),
           expectedCash: amount(c.body.expectedCash),
         },
-        c.now
+        c.clock
       ),
   ],
   [

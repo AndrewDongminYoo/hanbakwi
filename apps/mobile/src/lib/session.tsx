@@ -22,7 +22,17 @@ function apiBaseUrl(): string {
 }
 
 let token: string | null = null;
-export const api = createClient({ baseUrl: apiBaseUrl(), getToken: () => token });
+/** Grows when a session is over, so that a late answer cannot bring its member back. */
+let ended = 0;
+let forgetMember: () => void = () => undefined;
+export const api = createClient({
+  baseUrl: apiBaseUrl(),
+  getToken: () => token,
+  // A late refusal can be about the session before this one.
+  onSignedOut: (used) => {
+    if (used === token) forgetMember();
+  },
+});
 
 /**
  * Binds this installation to the current session, also without the advertising
@@ -67,7 +77,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   const refresh = useCallback(async () => {
-    setMe(token ? await api.me() : null);
+    const [used, before] = [token, ended];
+    const next = used ? await api.me() : null;
+    if (used === token && before === ended) setMe(next);
+  }, []);
+
+  // Without a member, nothing of the old session stays in memory, also without a network.
+  useEffect(() => {
+    forgetMember = () => {
+      ended += 1;
+      setMe(null);
+    };
   }, []);
 
   useEffect(() => {

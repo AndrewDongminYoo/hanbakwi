@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform } from "react-native";
+import { CaptureBlock } from "@/components/CaptureBlock";
 import { colors } from "@/components/ui";
 import { CupidProvider } from "@/lib/cupidStore";
 import { PushTap } from "@/lib/push";
@@ -41,7 +42,12 @@ export default function Layout() {
           <Stack.Screen name="waitlist" options={{ title: "대기 등록" }} />
         </Stack>
       </CupidProvider>
-      {Platform.OS !== "web" && <PushTap />}
+      {Platform.OS !== "web" && (
+        <>
+          <CaptureBlock />
+          <PushTap />
+        </>
+      )}
     </SessionProvider>
   );
 }

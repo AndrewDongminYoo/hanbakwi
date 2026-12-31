@@ -11,6 +11,7 @@
       "supportsTablet": false
     },
     "android": {
+      "blockedPermissions": ["android.permission.READ_MEDIA_IMAGES"],
       "package": "dev.hanbakwi.app"
     },
     "web": {

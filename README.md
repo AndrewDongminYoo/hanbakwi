@@ -88,6 +88,25 @@ A sample person never sends a Cupid, so use a second account to receive one.
 
 An old database stops the server with a message that names `reset-data`.
 
+### Screen capture
+
+The app blocks screenshots and screen recordings of all its screens while a meetup of the member is in progress.
+This starts when the check-in opens, 30 minutes before the start, and ends at most about 35 seconds after the meetup.
+Without a network, it ends when the app reaches the server again.
+The browser preview cannot block a capture.
+On Android 14 and later, the system tells the member that the app detected an allowed screenshot.
+The app does nothing with it, and `expo-screen-capture` has no switch for this message.
+
+The package has native code, so an older development build stops with an error and must be built again.
+Run this in `apps/mobile`, because an existing native folder does not get the blocked permission without the first command:
+
+```bash
+pnpm exec expo prebuild --no-clean
+pnpm exec expo run:android --device   # or run:ios
+```
+
+The first command also changes the script `ios` in `package.json`. Discard this change.
+
 ### Push notifications
 
 Push needs a development build on a phone, an Expo project and, for Android, a Firebase project:

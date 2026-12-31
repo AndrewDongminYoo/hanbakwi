@@ -1,3 +1,4 @@
+aapt
 busan
 chuncheon
 daegu
@@ -15,7 +16,9 @@ Pretendard
 pretendardvariable
 randomblob
 samseong
+screencap
 seongsu
+simctl
 waitlist
 waitlisted
 worklets

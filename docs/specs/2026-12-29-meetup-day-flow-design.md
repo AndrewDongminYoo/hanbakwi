@@ -291,7 +291,8 @@ The app never stores the profile on the phone, and hides it in each of these cas
 - The app goes to the background. When it opens again, it asks the server before it shows the profile.
 
 After an early end or a wrong mark, the other phone can therefore show the profile for at most 10 seconds, also when it is offline.
-A screenshot or a photo of the screen cannot be prevented.
+Changed on 2027-01-01: the app blocks screenshots and recordings of all its screens from the time when the check-in opens until the end of the meetup.
+If the system refuses this, the app still shows the profile. A photo with another device cannot be prevented.
 
 Added on 2026-12-31, with the Cupid design: a person who received a Cupid sees the introduction and the ideal type of its sender without a connection.
 This is only for this one person, and only until an accept or the deadline of the Cupid.

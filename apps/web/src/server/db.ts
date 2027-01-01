@@ -108,6 +108,18 @@ CREATE TABLE cupids (
 );
 CREATE INDEX cupids_receiver ON cupids (receiver_id);
 CREATE INDEX cupids_due ON cupids (sent_at) WHERE accepted_at IS NULL AND returned_at IS NULL;
+CREATE TABLE submissions (
+  id TEXT NOT NULL PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
+  fact TEXT NOT NULL CHECK (fact IN ('education','job','marital')), value TEXT,
+  copy BLOB, sent_at INTEGER NOT NULL,
+  result TEXT CHECK (result IN ('approved','ended','rejected','withdrawn')),
+  reason TEXT CHECK (reason IN ('married','mismatch','unreadable','wrongType')), decided_at INTEGER,
+  outdated INTEGER NOT NULL DEFAULT 0,
+  CHECK ((result IS NULL) = (copy IS NOT NULL)), CHECK ((result IS NULL) = (decided_at IS NULL)),
+  CHECK ((reason IS NOT NULL) = (result IS 'rejected'))
+);
+CREATE UNIQUE INDEX one_open_submission ON submissions (user_id, fact) WHERE result IS NULL;
+CREATE INDEX submissions_member ON submissions (user_id, fact);
 CREATE TABLE check_in_failures (schedule_id TEXT NOT NULL REFERENCES schedules(id), user_id TEXT NOT NULL REFERENCES users(id), at INTEGER NOT NULL);
 CREATE INDEX check_in_failures_member ON check_in_failures (schedule_id, user_id, at);
 CREATE TABLE picks (schedule_id TEXT NOT NULL REFERENCES schedules(id), from_user TEXT NOT NULL REFERENCES users(id), to_user TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (schedule_id, from_user, to_user));

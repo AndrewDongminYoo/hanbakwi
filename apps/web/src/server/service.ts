@@ -66,7 +66,7 @@ import {
 import { deleteExpiredNotes } from "./answers.ts";
 import { hash, type User } from "./auth.ts";
 import { captureBlockIn, loadCheckIn, loadDay, settleArrivals } from "./check-in.ts";
-import { checkedFacts, shownFacts } from "./checks.ts";
+import { checkedFacts, endSubmissions, shownFacts } from "./checks.ts";
 import { returnDueCupids } from "./cupids.ts";
 import { joinTransaction, transaction, type Db } from "./db.ts";
 import { announceResults } from "./results.ts";
@@ -267,6 +267,7 @@ export function settle(db: Db, now: number): void {
   announceResults(db, now);
   returnDueCupids(db, now);
   deleteExpiredNotes(db, now);
+  endSubmissions(db, now);
 }
 
 function settleStates(db: Db, now: number): void {

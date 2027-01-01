@@ -131,6 +131,8 @@ export interface Sample {
 
 export const SAMPLES: readonly Sample[] = ${JSON.stringify(list, null, 2).replace(/"(\w+)":/g, "$1:")};
 
+export const sampleById = (id: string) => SAMPLES.find((s) => s.id === id) ?? null;
+
 const CODE_PREFIX = "hanbakwi-sample:";
 /** The text of the printed QR code. */
 export const sampleCode = (sample: Sample) => \`\${CODE_PREFIX}\${sample.id}\`;
@@ -138,7 +140,7 @@ export const samplePath = (sample: Sample) => \`/samples/\${sample.id}.png\`;
 
 export function sampleOfCode(text: string): Sample | null {
   if (!text.startsWith(CODE_PREFIX)) return null;
-  return SAMPLES.find((s) => s.id === text.slice(CODE_PREFIX.length)) ?? null;
+  return sampleById(text.slice(CODE_PREFIX.length));
 }
 `
 );

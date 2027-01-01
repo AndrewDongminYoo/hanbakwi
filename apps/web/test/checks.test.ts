@@ -20,6 +20,8 @@ import {
   type MyChecks,
   type Roster,
 } from "@hanbakwi/domain";
+import { userByToken } from "../src/server/auth.ts";
+import { saveFacts } from "../src/server/checks.ts";
 import { offerDraft } from "../src/server/offers.ts";
 import { handle } from "../src/server/router.ts";
 import { app, START } from "./app.ts";
@@ -476,6 +478,20 @@ test("a changed value closes its submission, and an old rejection stays hidden",
   const back = factOf((await facts(a, token, "개발·데이터")).data, "job");
   assert.deepEqual([back.state, back.reason, back.submissionId], ["entered", null, null]);
   assert.equal((await openFile(a, token, open ?? "")).status, 404);
+});
+
+test("a change at the end of the 7 days still ends the submission", async () => {
+  const a = app();
+  const token = await a.join(1);
+  await scan(a, token, "job", "job-data");
+  const user = userByToken(a.db, token, START);
+  assert.ok(user);
+  // The time limit lies between the settlement of the request and its transaction.
+  const end = START + CHECK_REVIEW_MS;
+  saveFacts(a.db, user, { jobGroup: "교육·연구" }, () => end);
+  assert.deepEqual(stored(a), [["job", "개발·데이터", "ended", 0]]);
+  a.clock.now = end;
+  assert.ok((await a.me(token)).notifications.some((n) => n.text.includes("7일")));
 });
 
 test("a value that a paid meetup needs cannot change before its end", async () => {

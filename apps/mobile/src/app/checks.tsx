@@ -142,7 +142,8 @@ function FactBox({
   const { fact, state, submissionId } = item;
   const [scanning, setScanning] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [withdrawing, setWithdrawing] = useState(false);
+  /** The submission that the member was asked about. Another phone can send a newer one. */
+  const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Kept after a failed upload, so that the member does not choose the file again. */
@@ -258,7 +259,7 @@ function FactBox({
             disabled={busy}
             label="제출 취소하기"
             light
-            onPress={() => setWithdrawing(true)}
+            onPress={() => setWithdrawing(submissionId)}
           />
         </>
       )}
@@ -294,15 +295,19 @@ function FactBox({
           />
         )}
       </Sheet>
-      <Sheet onClose={() => setWithdrawing(false)} open={withdrawing} title="제출을 취소할까요?">
+      <Sheet
+        onClose={() => setWithdrawing(null)}
+        open={withdrawing !== null && withdrawing === submissionId}
+        title="제출을 취소할까요?"
+      >
         <T>제출한 서류를 바로 지워요. 다시 제출할 수 있어요.</T>
         <Button
-          disabled={busy || !submissionId}
+          disabled={busy}
           label="제출 취소하기"
           onPress={() =>
             act(async () => {
-              setWithdrawing(false);
-              if (submissionId) onChange(await api.withdrawCheck(submissionId));
+              setWithdrawing(null);
+              if (withdrawing) onChange(await api.withdrawCheck(withdrawing));
             })
           }
         />

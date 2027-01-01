@@ -181,6 +181,7 @@ export function saveFacts(
     throw new ApiError(400, "education", "학력을 골라 주세요.");
   return transaction(db, () => {
     const now = clock();
+    endSubmissions(db, now);
     const row = loadFacts(db, user.id);
     if (jobGroup !== undefined && row.jobGroup !== jobGroup)
       changeValue(db, user, "job", jobGroup, now);

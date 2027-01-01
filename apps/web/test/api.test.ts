@@ -266,7 +266,12 @@ test("roster shows bands only and excludes applications after the last update", 
   a.clock.now += 9 * HOUR;
   const after = (await a.call<Roster>("GET", `/schedules/${s.id}/roster`, token)).data;
   assert.equal(after.people.length, before.people.length + 1);
-  assert.deepEqual(Object.keys(after.people[0] ?? {}).sort(), ["birthBand", "gender", "jobGroup"]);
+  assert.deepEqual(Object.keys(after.people[0] ?? {}).sort(), [
+    "birthBand",
+    "gender",
+    "jobChecked",
+    "jobGroup",
+  ]);
 });
 
 test("contacts are shared only between people who picked each other", async () => {

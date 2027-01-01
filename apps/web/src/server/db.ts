@@ -6,7 +6,7 @@ import { seed } from "./seed.ts";
 export type Db = DatabaseSync;
 
 /** The schema has no migrations. Raise this number with every change to it. */
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 const SCHEMA = `
 CREATE TABLE users (
@@ -14,7 +14,11 @@ CREATE TABLE users (
   birth_year INTEGER NOT NULL, gender TEXT NOT NULL CHECK (gender IN ('male','female')),
   job_group TEXT NOT NULL, invite_code TEXT NOT NULL UNIQUE, invited_by TEXT REFERENCES users(id),
   invite_rewarded INTEGER NOT NULL DEFAULT 0, npc INTEGER NOT NULL DEFAULT 0,
-  ad_consent_at INTEGER, seen_notification INTEGER NOT NULL DEFAULT 0
+  ad_consent_at INTEGER, seen_notification INTEGER NOT NULL DEFAULT 0,
+  education TEXT, job_title TEXT,
+  job_checked_at INTEGER, education_checked_at INTEGER, marital_checked_at INTEGER,
+  CHECK (education IS NOT NULL OR education_checked_at IS NULL),
+  CHECK ((job_title IS NULL) = (job_checked_at IS NULL))
 );
 CREATE TABLE profiles (user_id TEXT PRIMARY KEY REFERENCES users(id), introduction TEXT NOT NULL, ideal_type TEXT NOT NULL);
 CREATE TABLE login_codes (phone TEXT PRIMARY KEY, code TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
@@ -32,7 +36,8 @@ CREATE TABLE schedules (
   born_male_from INTEGER, born_male_to INTEGER, born_female_from INTEGER, born_female_to INTEGER,
   check_in_secret TEXT NOT NULL DEFAULT (lower(hex(randomblob(32)))),
   started_at INTEGER, rounds INTEGER, arrivals_settled INTEGER NOT NULL DEFAULT 0,
-  revision INTEGER NOT NULL DEFAULT 0, left_at INTEGER, results_announced INTEGER NOT NULL DEFAULT 0
+  revision INTEGER NOT NULL DEFAULT 0, left_at INTEGER, results_announced INTEGER NOT NULL DEFAULT 0,
+  required_checks TEXT NOT NULL DEFAULT '["marital"]' CHECK (json_valid(required_checks))
 );
 CREATE INDEX schedules_start ON schedules (starts_at);
 CREATE TABLE orders (

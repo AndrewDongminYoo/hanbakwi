@@ -36,6 +36,7 @@ import {
 const RELEASE = END + AUTO_RELEASE_MS;
 const NO: AnswerInput = { choice: "no", impressions: [], note: "" };
 const PROFILE = { idealType: "차분한 이상형", introduction: "산책하는 자기소개" };
+const SHOWN = { ...PROFILE, education: null, maritalChecked: true };
 const PATHS = ["/cupids", "/me", "/days/day", "/matches", "/orders"];
 type Reply = Cupids & { code: string };
 
@@ -144,6 +145,7 @@ test("a member can send one for each relation, and the other person sees who and
     const until = a.clock.now + CUPID_ANSWER_MS;
     const person = {
       birthBand: "90년대 초반",
+      jobChecked: false,
       jobGroup: "개발·데이터",
       metAt: START,
       number: 1,
@@ -165,7 +167,7 @@ test("a member can send one for each relation, and the other person sees who and
     const other = await list(a, woman);
     assert.deepEqual(other, {
       at: a.clock.now,
-      received: [{ ...shared, profile: PROFILE, state: "open" }],
+      received: [{ ...shared, profile: SHOWN, state: "open" }],
       sent: [],
     });
     assert.ok(!has(JSON.stringify(other), contactOf(1)));
@@ -357,7 +359,7 @@ test("a decline can become an accept, but not the other way", async () => {
   const declined = only((await reply(a, woman, cupid, "decline")).data.received);
   assert.deepEqual(
     [declined.state, declined.profile, declined.contact, declined.until],
-    ["declined", PROFILE, null, RELEASE + CUPID_ANSWER_MS]
+    ["declined", SHOWN, null, RELEASE + CUPID_ANSWER_MS]
   );
   const row = () => ({ ...a.db.prepare("SELECT declined_at, accepted_at FROM cupids").get() });
   const first = row();

@@ -17,6 +17,7 @@ import {
 import { PARTNER_SQL } from "./answers.ts";
 import type { User } from "./auth.ts";
 import { loadDay } from "./check-in.ts";
+import { shownFacts } from "./checks.ts";
 import { joinTransaction, transaction, type Db } from "./db.ts";
 import { loadProfile } from "./profiles.ts";
 import { cupidsOpen, resultsOf } from "./results.ts";
@@ -26,6 +27,7 @@ interface CupidRow {
   acceptedAt: number | null;
   birthYear: number;
   id: string;
+  jobChecked: number;
   jobGroup: string;
   metAt: number;
   name: string;
@@ -50,7 +52,8 @@ const rowsOf = <T extends CupidRow>(
     db,
     `SELECT k.id, k.price, k.sent_at AS sentAt, k.accepted_at AS acceptedAt,
       k.returned_at AS returnedAt${more}, c.at AS metAt, m.title,
-      p.number, p.user_id AS partnerId, u.birth_year AS birthYear, u.job_group AS jobGroup, u.name, u.phone
+      p.number, p.user_id AS partnerId, u.birth_year AS birthYear, u.job_group AS jobGroup,
+      u.job_checked_at IS NOT NULL AS jobChecked, u.name, u.phone
     FROM cupids k JOIN connections c ON c.id = k.connection_id ${PARTNER_SQL}
     JOIN users u ON u.id = p.user_id JOIN schedules s ON s.id = c.schedule_id JOIN meetups m ON m.id = s.meetup_id
     WHERE k.${role} = ? ORDER BY k.sent_at DESC, k.rowid DESC`,
@@ -74,6 +77,7 @@ function toCupid(r: CupidRow, now: number): Omit<SentCupid, "state"> {
     leftMs: running ? Math.max(0, until - now) : 0,
     person: {
       birthBand: birthBand(r.birthYear),
+      jobChecked: r.jobChecked === 1,
       jobGroup: r.jobGroup,
       metAt: r.metAt,
       number: r.number,
@@ -95,7 +99,9 @@ export function listCupids(db: Db, user: User, now: number): Cupids {
   ).flatMap((r) => {
     const state = receivedState(r, now);
     if (state === "over") return [];
-    const profile = state === "accepted" ? null : loadProfile(db, r.partnerId);
+    if (state === "accepted") return { ...toCupid(r, now), profile: null, state };
+    const { education, maritalChecked } = shownFacts(db, r.partnerId);
+    const profile = { ...loadProfile(db, r.partnerId), education, maritalChecked };
     return { ...toCupid(r, now), profile, state };
   });
   // Without the decline, so that nothing here can tell the sender about it.

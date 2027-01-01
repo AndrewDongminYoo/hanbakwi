@@ -2,6 +2,7 @@ import {
   CHECK_IN_OPENS_MS,
   DAY,
   HOUR,
+  EDUCATIONS,
   JOB_GROUPS,
   kstDayNumber,
   kstTime,
@@ -247,7 +248,9 @@ export const personId = (gender: Gender, index: number) =>
 export function seed(db: Db, now: number): void {
   const today = kstDayNumber(now);
   const addUser = db.prepare(
-    "INSERT INTO users (id, phone, name, birth_year, gender, job_group, invite_code, npc) VALUES (?, ?, ?, ?, ?, ?, ?, 1)"
+    `INSERT INTO users (id, phone, name, birth_year, gender, job_group, invite_code, npc,
+      marital_checked_at, job_checked_at, job_title, education, education_checked_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
   );
   for (const [g, gender] of (["male", "female"] as const).entries()) {
     for (let i = 0; i < PEOPLE_PER_GENDER; i += 1) {
@@ -259,7 +262,13 @@ export function seed(db: Db, now: number): void {
         1987 + ((i * 7) % 14),
         gender,
         JOB_GROUPS[(i * 3 + g) % JOB_GROUPS.length] ?? JOB_GROUPS[0],
-        `NPC${n}`
+        `NPC${n}`,
+        // A fixed rule, so that one tester sees both marks.
+        now,
+        i % 2 === 0 ? now : null,
+        i % 2 === 0 ? "샘플 직업" : null,
+        i % 2 === 0 ? (EDUCATIONS[(i / 2) % EDUCATIONS.length] ?? null) : null,
+        i % 4 === 0 ? now : null
       );
     }
   }
@@ -356,7 +365,8 @@ const READY_PROFILES: Record<Gender, Array<[string, string]>> = {
 
 /**
  * A small meetup that starts in 30 minutes, so that the day of a meetup can be
- * tried at once. It is confirmed directly, because it has fewer than 6 people.
+ * tried at once. It is confirmed directly, because it has fewer than 6 people,
+ * and it needs no check, so that nobody has to review a document first.
  */
 function addReadySchedule(db: Db, now: number): void {
   const text = ABOUT.classic;
@@ -368,8 +378,8 @@ function addReadySchedule(db: Db, now: number): void {
     text.minutes
   );
   db.prepare(
-    `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female)
-    VALUES ('ready', 'm19', ?, 'confirmed', '홍대 바로 시작 클래식 샘플 장소', 29000, 19000, ?, ?)`
+    `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female, required_checks)
+    VALUES ('ready', 'm19', ?, 'confirmed', '홍대 바로 시작 클래식 샘플 장소', 29000, 19000, ?, ?, '[]')`
   ).run(now + CHECK_IN_OPENS_MS, CAPACITY, CAPACITY);
   const addProfile = db.prepare("INSERT INTO profiles VALUES (?, ?, ?)");
   for (const [gender, profiles] of Object.entries(READY_PROFILES) as Array<
@@ -410,8 +420,8 @@ function fillSeats(
 export function addDemoSession(db: Db, user: { gender: Gender; id: string }, now: number): void {
   const scheduleId = `demo-${user.id}`;
   db.prepare(
-    `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female, arrivals_settled)
-    VALUES (?, 'm07', ?, 'confirmed', '여의도 샘플 장소', 0, 0, ?, ?, 1)`
+    `INSERT INTO schedules (id, meetup_id, starts_at, state, venue, list_male, list_female, cap_male, cap_female, arrivals_settled, required_checks)
+    VALUES (?, 'm07', ?, 'confirmed', '여의도 샘플 장소', 0, 0, ?, ?, 1, '[]')`
   ).run(scheduleId, now - 3.5 * HOUR, CAPACITY, CAPACITY);
   const other: Gender = user.gender === "male" ? "female" : "male";
   fillSeats(db, scheduleId, other, 6, 0, now);

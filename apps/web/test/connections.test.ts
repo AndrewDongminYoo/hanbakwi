@@ -27,9 +27,12 @@ test("one number connects both people, and each sees the profile of the other", 
   assert.deepEqual([connection?.byMe, connection?.method, connection?.number], [true, "number", 1]);
   assert.deepEqual(connection?.profile, {
     birthBand: birthBand(1993),
+    education: null,
     idealType: "",
     introduction: "빵을 구워요.",
+    jobChecked: false,
     jobGroup: "개발·데이터",
+    maritalChecked: true,
   });
   const theirs = await r.m.day(r.woman(1).token);
   assert.deepEqual([theirs.connection?.byMe, theirs.connection?.id], [false, connection.id]);

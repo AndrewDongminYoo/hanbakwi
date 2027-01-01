@@ -1,19 +1,19 @@
 import type { AnswerInput, ImpressionId, Relation } from "./answers.ts";
 import type { BlockReason, Payment, Refund } from "./booking.ts";
+import type { Fact } from "./checks.ts";
 import type { ReceivedState, SentState } from "./cupids.ts";
 import type { PickPhase } from "./matching.ts";
 import type { Restriction } from "./penalties.ts";
-import type { Profile, ProfileCard } from "./profile.ts";
+import type { Profile, ProfileCard, ShownFacts } from "./profile.ts";
 import type { ReportGroup } from "./report.ts";
 import type { MeetupCard } from "./search.ts";
 import type { Coupon, Gender, Meetup, PerGender, ScheduleState } from "./types.ts";
 
-export interface Me {
+export interface Me extends ShownFacts {
   id: string;
   name: string;
   birthYear: number;
   gender: Gender;
-  jobGroup: string;
   /** When the member agreed to advertising, or null. */
   adConsentAt: number | null;
   /**
@@ -61,6 +61,9 @@ export interface ScheduleView {
   block: BlockReason | null;
   waitlisted: boolean;
   earlyUntil: number | null;
+  requiredChecks: readonly Fact[];
+  /** The required checks that the member does not have. Empty for a visitor. */
+  missingChecks: Fact[];
 }
 
 export interface MeetupDetail {
@@ -93,7 +96,7 @@ export interface Recommendations {
 
 export interface Roster {
   updatedAt: number;
-  people: Array<{ gender: Gender; birthBand: string; jobGroup: string }>;
+  people: Array<{ gender: Gender; birthBand: string; jobChecked: boolean; jobGroup: string }>;
 }
 
 export type OrderStatus = "cancelled" | "changed" | "meetupCancelled" | "paid";
@@ -129,6 +132,7 @@ export interface MatchPerson {
   id: string;
   seat: number;
   birthBand: string;
+  jobChecked: boolean;
   jobGroup: string;
   picked: boolean;
   /** Only for mutual matches. */
@@ -290,6 +294,7 @@ export interface DayView {
       id: string;
       /** What the other person gave to the member. */
       impressions: ImpressionId[];
+      jobChecked: boolean;
       jobGroup: string;
       metAt: number;
       number: number;
@@ -318,6 +323,7 @@ export interface DayView {
 /** The other person of a Cupid, as in the results. */
 export interface CupidPerson {
   birthBand: string;
+  jobChecked: boolean;
   jobGroup: string;
   metAt: number;
   number: number;
@@ -344,8 +350,8 @@ export interface SentCupid {
 }
 
 export interface ReceivedCupid extends Omit<SentCupid, "state"> {
-  /** The introduction and the ideal type, only before an accept. */
-  profile: Profile | null;
+  /** The profile with the facts that belong to it, only before an accept. */
+  profile: (Pick<ShownFacts, "education" | "maritalChecked"> & Profile) | null;
   /** One that is over without an accept is not in the list. */
   state: Exclude<ReceivedState, "over">;
 }

@@ -54,7 +54,13 @@ export function app() {
       status: response.status,
     };
   }
-  async function join(n: number, gender: "female" | "male" = "male", birthDate = "1993-05-05") {
+  /** A new member has the check of the marital status, because most meetups need it. */
+  async function join(
+    n: number,
+    gender: "female" | "male" = "male",
+    birthDate = "1993-05-05",
+    { checked = true } = {}
+  ) {
     const phone = `0101234${String(n).padStart(4, "0")}`;
     const code = (await call<{ demoCode: string }>("POST", "/auth/request", null, { phone })).data
       .demoCode;
@@ -65,6 +71,8 @@ export function app() {
       phone,
     });
     assert.equal(login.status, 200, JSON.stringify(login.data));
+    if (checked)
+      db.prepare("UPDATE users SET marital_checked_at = ? WHERE phone = ?").run(START, phone);
     return login.data.token;
   }
   async function schedules(meetup: string, token: string | null) {

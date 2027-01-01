@@ -7,6 +7,7 @@ import {
   type ProfileCard,
 } from "@hanbakwi/domain";
 import type { User } from "./auth.ts";
+import { shownFacts } from "./checks.ts";
 import type { Db } from "./db.ts";
 import { one, run } from "./service.ts";
 
@@ -44,5 +45,8 @@ export function saveProfile(db: Db, user: User, input: Profile): Profile {
  */
 export function profileCard(db: Db, viewer: User, memberId: string): ProfileCard {
   if (viewer.id !== memberId) throw new ApiError(404, "notFound", "프로필을 찾을 수 없어요.");
-  return toProfileCard(viewer, loadProfile(db, memberId));
+  return toProfileCard(
+    { ...shownFacts(db, memberId), birthYear: viewer.birthYear },
+    loadProfile(db, memberId)
+  );
 }

@@ -218,3 +218,11 @@ CREATE UNIQUE INDEX one_open_submission ON submissions (user_id, fact) WHERE res
 ## Not checked here
 
 The native file chooser, the progress on a phone and the scan of a printed sample need a new development build. Issue #15 covers them.
+
+## Corrections, 2027-01-02
+
+- **No `expo-document-picker`.** The plan said that nothing installed opens the file chooser. `File.pickFileAsync` of `expo-file-system` does, and `File.digest` calculates a SHA-256. So `expo-file-system` is the only new direct dependency, and the list of samples has no MD5.
+- **Only the copy of iOS is deleted.** Android gives the original file of the member, which must stay.
+- **The change of a value is in the commit of Task 3.** It closes an open submission, so it needs that table.
+- **No `CheckMark` component.** `jobLabel` in `packages/domain` gives the job group with its mark as one text.
+- **An own document is read into memory.** An image with an address would stay in the disk cache of Android after the deletion.

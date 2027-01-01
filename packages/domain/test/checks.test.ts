@@ -8,6 +8,7 @@ import {
   FACTS,
   JOB_GROUPS,
   missingChecks,
+  requiredChecksText,
   sampleCode,
   sampleOfCode,
   SAMPLES,
@@ -61,6 +62,15 @@ test("missing checks keep the order of the list", () => {
   assert.deepEqual(missingChecks(["marital"], new Set()), ["marital"]);
   assert.deepEqual(missingChecks(["marital", "job"], new Set(["marital"] as const)), ["job"]);
   assert.deepEqual(missingChecks(["marital", "job"], new Set(FACTS)), []);
+});
+
+test("a date without the marital status says so", () => {
+  assert.equal(requiredChecksText(["marital", "job"]), "필수 인증: 혼인 여부, 직장");
+  assert.match(requiredChecksText([]), /^참여자의 혼인 여부를 확인하지 않는/);
+  assert.match(
+    requiredChecksText(["job"]),
+    /^필수 인증: 직장 · 참여자의 혼인 여부를 확인하지 않는/
+  );
 });
 
 test("only the code of a sample is a sample", () => {

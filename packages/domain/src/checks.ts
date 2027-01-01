@@ -80,4 +80,14 @@ export function approvalError(value: string | null, found: Found): string | null
 export const missingChecks = (required: readonly Fact[], checked: ReadonlySet<Fact>): Fact[] =>
   required.filter((fact) => !checked.has(fact));
 
+/** What a date asks of its members, for the page of the meetup. */
+export function requiredChecksText(required: readonly Fact[]): string {
+  const asks = required.length > 0 ? `필수 인증: ${factNames(required)}` : null;
+  // Nobody may expect the usual check.
+  const warning = required.includes("marital")
+    ? null
+    : "참여자의 혼인 여부를 확인하지 않는 일정이에요.";
+  return [asks, warning].filter(Boolean).join(" · ");
+}
+
 export const factNames = (facts: readonly Fact[]) => facts.map((f) => FACT_NAMES[f]).join(", ");

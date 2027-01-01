@@ -1,3 +1,8 @@
 packages:
   - apps/*
   - packages/*
+
+overrides:
+  # GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249. Later 11.x advisories reach up to 11.0.24.
+  # Remove when @expo/fingerprint accepts minimatch 11.
+  minimatch@10: ^11.0.25

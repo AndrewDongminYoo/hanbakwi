@@ -29,7 +29,7 @@ function answer(
   received = sent,
   state: SentCupid["state"] = "waiting"
 ): CupidAnswer {
-  const person = { birthBand: "", jobGroup: "", metAt: 0, number: 1, title: "" };
+  const person = { birthBand: "", jobChecked: false, jobGroup: "", metAt: 0, number: 1, title: "" };
   const cupid = { contact: null, id: "k", leftMs: 5000, person, price: CUPID_PRICE, until: 0 };
   return {
     data: { at: time, received: [], sent: [{ ...cupid, state }] },
@@ -126,7 +126,7 @@ test("the open ones leave the list at their own deadline without a new answer", 
     contact: null,
     id,
     leftMs,
-    person: { birthBand: "", jobGroup: "", metAt: 0, number: 1, title: "" },
+    person: { birthBand: "", jobChecked: false, jobGroup: "", metAt: 0, number: 1, title: "" },
     price: CUPID_PRICE,
     profile: null,
     state,

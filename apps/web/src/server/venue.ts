@@ -16,7 +16,15 @@ import {
   type VenueItem,
   type VenueView,
 } from "@hanbakwi/domain";
-import { addCheckIn, checkInCode, DAY_SQL, loadDay, raiseRevision, type Day } from "./check-in.ts";
+import {
+  addCheckIn,
+  checkInCode,
+  DAY_SQL,
+  loadDay,
+  missingFor,
+  raiseRevision,
+  type Day,
+} from "./check-in.ts";
 import { transaction, type Db } from "./db.ts";
 import { all, run } from "./service.ts";
 
@@ -38,20 +46,26 @@ export function listVenues(db: Db, now: number): VenueItem[] {
 }
 
 interface Guest {
-  checkedIn: number;
+  checkedIn: boolean;
   gender: Gender;
   id: string;
-  npc: number;
+  /** A sample person, whom the start checks in. One without a required check stays away. */
+  joins: boolean;
 }
 
-const loadGuests = (db: Db, scheduleId: string) =>
-  all<Guest>(
+const loadGuests = (db: Db, day: Day): Guest[] =>
+  all<{ checkedIn: number; gender: Gender; id: string; npc: number }>(
     db,
     `SELECT u.id, u.gender, u.npc, c.at IS NOT NULL AS checkedIn FROM orders o JOIN users u ON u.id = o.user_id
     LEFT JOIN check_ins c ON c.schedule_id = o.schedule_id AND c.user_id = o.user_id
     WHERE o.schedule_id = ? AND o.status = 'paid' ORDER BY o.rowid`,
-    scheduleId
-  );
+    day.id
+  ).map((g) => ({
+    checkedIn: g.checkedIn === 1,
+    gender: g.gender,
+    id: g.id,
+    joins: g.npc === 1 && missingFor(db, day, g.id).length === 0,
+  }));
 
 const count = (guests: readonly Guest[]): PerGender<number> => ({
   female: guests.filter((g) => g.gender === "female").length,
@@ -81,10 +95,10 @@ function exitState(day: Day, now: number): VenueView["exit"] {
 export function venueView(db: Db, scheduleId: string, now: number): VenueView {
   const day = loadVenue(db, scheduleId);
   const endsAt = meetupEnd(day);
-  const guests = loadGuests(db, scheduleId);
+  const guests = loadGuests(db, day);
   const waiting = hasRounds(day.programId) && day.startedAt === null && now < endsAt;
   // Sample people have no phone. The start checks them in, so they count as present before it.
-  const present = count(guests.filter((g) => g.checkedIn || (waiting && g.npc)));
+  const present = count(guests.filter((g) => g.checkedIn || (waiting && g.joins)));
   const paid = count(guests);
   const rounds = Math.max(paid.female, paid.male);
   const running =
@@ -126,8 +140,8 @@ export function startRounds(db: Db, scheduleId: string, clock: () => number): Ve
           "cannotStart",
           "지금은 시작할 수 없어요. 시작 시각이 지나고 남녀가 한 명 이상씩 체크인해야 해요."
         );
-      for (const guest of loadGuests(db, scheduleId))
-        if (guest.npc && !guest.checkedIn) addCheckIn(db, day, guest, now);
+      for (const guest of loadGuests(db, day))
+        if (guest.joins && !guest.checkedIn) addCheckIn(db, day, guest, now);
       run(
         db,
         "UPDATE schedules SET started_at = ?, rounds = ? WHERE id = ?",

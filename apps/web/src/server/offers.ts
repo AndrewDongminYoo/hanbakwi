@@ -23,6 +23,7 @@ import {
   type OfferResult,
   type Schedule,
 } from "@hanbakwi/domain";
+import { checkedFacts } from "./checks.ts";
 import { transaction, type Db } from "./db.ts";
 import type { PushMessage, SendPush } from "./push.ts";
 import {
@@ -127,7 +128,12 @@ function candidates(db: Db, s: Schedule, gender: Gender, now: number) {
       blockReason(
         s,
         { birthYear: u.birthYear, gender },
-        { alreadyApplied: applied !== undefined, now, penalties: loadPenalties(db, u.id) }
+        {
+          alreadyApplied: applied !== undefined,
+          checked: checkedFacts(db, u.id),
+          now,
+          penalties: loadPenalties(db, u.id),
+        }
       ) === null
     );
   });

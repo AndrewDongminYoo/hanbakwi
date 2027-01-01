@@ -9,6 +9,7 @@ import {
 } from "@hanbakwi/domain";
 import { addSampleAnswer } from "./answers.ts";
 import type { User } from "./auth.ts";
+import { shownFacts } from "./checks.ts";
 import {
   currentRound,
   dayView,
@@ -89,9 +90,9 @@ export function connectionState(
       ended: null,
     };
   const partnerId = valid.manId === user.id ? valid.womanId : valid.manId;
-  const partner = one<{ birthYear: number; jobGroup: string; number: number }>(
+  const partner = one<{ birthYear: number; number: number }>(
     db,
-    `SELECT u.birth_year AS birthYear, u.job_group AS jobGroup, c.number FROM users u
+    `SELECT u.birth_year AS birthYear, c.number FROM users u
     JOIN check_ins c ON c.user_id = u.id WHERE u.id = ? AND c.schedule_id = ?`,
     partnerId,
     scheduleId
@@ -106,7 +107,10 @@ export function connectionState(
       id: valid.id,
       method: valid.method,
       number: partner.number,
-      profile: toProfileCard(partner, loadProfile(db, partnerId)),
+      profile: toProfileCard(
+        { ...shownFacts(db, partnerId), birthYear: partner.birthYear },
+        loadProfile(db, partnerId)
+      ),
     },
     ended: null,
   };

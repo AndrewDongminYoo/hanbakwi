@@ -10,6 +10,7 @@ hannam
 hongdae
 ilsan
 jamsil
+nosniff
 pangyo
 Pressable
 Pretendard

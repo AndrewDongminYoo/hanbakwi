@@ -1,3 +1,4 @@
+import type { Education } from "./checks.ts";
 import { birthBand } from "./labels.ts";
 
 export interface Profile {
@@ -5,10 +6,18 @@ export interface Profile {
   introduction: string;
 }
 
-/** What another person sees. It never contains the name or a contact. */
-export interface ProfileCard extends Profile {
-  birthBand: string;
+/** The facts that others see, with their marks. */
+export interface ShownFacts {
+  /** Null when the member entered nothing. */
+  education: { checked: boolean; level: Education } | null;
+  jobChecked: boolean;
   jobGroup: string;
+  maritalChecked: boolean;
+}
+
+/** What another person sees. It never contains the name or a contact. */
+export interface ProfileCard extends Profile, ShownFacts {
+  birthBand: string;
 }
 
 /** In code points, so that an emoji does not count as two characters. */
@@ -60,13 +69,16 @@ export function profileError(input: Profile, name: string): string | null {
 }
 
 export function toProfileCard(
-  member: { birthYear: number; jobGroup: string },
+  member: ShownFacts & { birthYear: number },
   { idealType, introduction }: Profile
 ): ProfileCard {
   return {
     birthBand: birthBand(member.birthYear),
+    education: member.education,
     idealType,
     introduction,
+    jobChecked: member.jobChecked,
     jobGroup: member.jobGroup,
+    maritalChecked: member.maritalChecked,
   };
 }

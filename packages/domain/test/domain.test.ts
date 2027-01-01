@@ -30,6 +30,7 @@ import {
   searchMeetups,
   settledState,
   tapDate,
+  type Fact,
   type Meetup,
   type Schedule,
 } from "../src/index.ts";
@@ -46,6 +47,7 @@ function schedule(over: Partial<Schedule> = {}): Schedule {
     listPrice: { female: 30000, male: 50000 },
     meetupId: "m1",
     price: { female: 30000, male: 50000 },
+    requiredChecks: ["marital"],
     startsAt: kstTime(TODAY + 10, 19),
     state: "open",
     taken: { female: 6, male: 6 },
@@ -192,7 +194,12 @@ test("a meetup is settled at 20:00 the day before", () => {
 });
 
 test("block reasons", () => {
-  const ctx = { alreadyApplied: false, now: NOW, penalties: [] };
+  const ctx = {
+    alreadyApplied: false,
+    checked: new Set<Fact>(["marital"]),
+    now: NOW,
+    penalties: [],
+  };
   assert.equal(blockReason(schedule(), man, ctx), null);
   assert.equal(blockReason(schedule(), { ...man, birthYear: 1989 }, ctx), "age");
   assert.equal(blockReason(schedule(), { ...woman, birthYear: 1960 }, ctx), null);
@@ -204,6 +211,18 @@ test("block reasons", () => {
     blockReason(schedule(), man, { ...ctx, penalties: [{ at: NOW, kind: "noShow" }] }),
     "restricted"
   );
+});
+
+test("a required check comes before the seats, so the waitlist needs it too", () => {
+  const ctx = { alreadyApplied: false, checked: new Set<Fact>(), now: NOW, penalties: [] };
+  const full = { taken: { female: 0, male: 12 } };
+  assert.equal(blockReason(schedule(), man, ctx), "checkRequired");
+  assert.equal(blockReason(schedule(full), man, ctx), "checkRequired");
+  assert.equal(blockReason(schedule(), { ...man, birthYear: 1989 }, ctx), "age");
+  assert.equal(blockReason(schedule({ requiredChecks: [] }), man, ctx), null);
+  const both = schedule({ requiredChecks: ["marital", "job"] });
+  assert.equal(blockReason(both, man, { ...ctx, checked: new Set(["marital"]) }), "checkRequired");
+  assert.equal(blockReason(both, man, { ...ctx, checked: new Set(["job", "marital"]) }), null);
 });
 
 test("all conditions must hold for the same schedule", () => {

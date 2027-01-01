@@ -170,6 +170,10 @@ footer {
 .button.light:hover {
   background: var(--soft);
 }
+.button.light:disabled {
+  background: #fff;
+  color: #a3a6a4;
+}
 .button.wide {
   width: 100%;
 }
@@ -973,4 +977,35 @@ form .row .button {
 
 .box + h2 {
   margin-top: 28px;
+}
+
+.review-check {
+  align-items: start;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 32px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  margin-top: 28px;
+  padding-top: 28px;
+}
+.review-check img,
+.sample img {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: block;
+  height: auto;
+  width: 100%;
+}
+.review-form,
+.review-form label:not(.check) {
+  display: grid;
+  gap: 12px;
+}
+.sample {
+  align-content: start;
+  display: grid;
+  gap: 10px;
+}
+.sample h2 {
+  font-size: 16px;
 }

@@ -26,7 +26,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "모임 장소의 체크인 QR 코드를 찍을 때 카메라를 사용해요.",
+          "cameraPermission": "모임의 체크인 QR 코드와 견본 서류의 QR 코드를 찍을 때 카메라를 사용해요.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

@@ -1,3 +1,5 @@
+import type { Fact } from "./checks.ts";
+
 export type Gender = "female" | "male";
 export type PerGender<T> = Record<Gender, T>;
 export const GENDERS: readonly Gender[] = ["male", "female"];
@@ -34,6 +36,8 @@ export interface Schedule {
   birthYears: PerGender<readonly [number, number] | null>;
   /** End of the early-bird price, or null when it does not apply. */
   earlyUntil: number | null;
+  /** What a member must have checked to take part. */
+  requiredChecks: readonly Fact[];
 }
 
 export interface Viewer {

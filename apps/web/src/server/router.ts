@@ -1,11 +1,18 @@
 import {
   ApiError,
+  EDUCATIONS,
+  FACTS,
   OFFER_MAX_PEOPLE,
   parseFilter,
+  REJECT_TEXTS,
+  UPLOAD_LIMIT,
   type AnswerInput,
   type Gender,
   type ConnectInput,
+  type Fact,
+  type Found,
   type IdentityInput,
+  type RejectReason,
 } from "@hanbakwi/domain";
 import {
   ADMIN_COOKIE,
@@ -27,6 +34,18 @@ import {
 } from "./auth.ts";
 import { checkIn, dayView } from "./check-in.ts";
 import { connect, endConnection, markWrong } from "./connections.ts";
+import {
+  approve,
+  listSubmissions,
+  myChecks,
+  openCopy,
+  reject,
+  sampleFile,
+  sampleFileOfCode,
+  saveFacts,
+  submit,
+  withdraw,
+} from "./checks.ts";
 import { acceptCupid, declineCupid, listCupids, sendCupid } from "./cupids.ts";
 import type { Db } from "./db.ts";
 import { sendOffers } from "./offers.ts";
@@ -39,6 +58,8 @@ import { confirmExit, startRounds, venueView } from "./venue.ts";
 interface Context {
   adminToken: string | null;
   body: Record<string, unknown>;
+  /** The body of a route in `FILE_ROUTE`. Empty for all others. */
+  file: Uint8Array;
   /** For a change that must read the time inside its transaction. */
   clock: () => number;
   db: Db;
@@ -87,6 +108,38 @@ const quoteInput = (body: Record<string, unknown>) => ({
   useCredit: body.useCredit === true,
 });
 
+function factOf(value: unknown): Fact {
+  const fact = FACTS.find((f) => f === value);
+  if (!fact) throw missing();
+  return fact;
+}
+/** What the operator read in the document. The values are compared later. */
+function foundOf(value: unknown): Found {
+  const v = value as Record<string, unknown> | null | undefined;
+  if (typeof v !== "object" || v === null) throw bad();
+  if (v.fact === "marital" && typeof v.married === "boolean")
+    return { fact: "marital", married: v.married };
+  if (v.fact === "job") return { fact: "job", jobGroup: text(v.jobGroup), title: text(v.title) };
+  const level = EDUCATIONS.find((e) => e === v.level);
+  if (v.fact === "education" && level) return { fact: "education", level };
+  throw bad();
+}
+function reasonOf(value: unknown): RejectReason {
+  const reasons = Object.keys(REJECT_TEXTS) as RejectReason[];
+  const reason = reasons.find((r) => r === value);
+  if (!reason) throw bad();
+  return reason;
+}
+/** A document must not stay in a cache. */
+const image = (bytes: Uint8Array) =>
+  new Response(new Uint8Array(bytes), {
+    headers: {
+      "cache-control": "no-store",
+      "content-type": "image/png",
+      "x-content-type-options": "nosniff",
+    },
+  });
+
 function connectInput(body: Record<string, unknown>): ConnectInput {
   const target = body.target as Record<string, unknown> | null | undefined;
   if (typeof target !== "object" || target === null) throw bad();
@@ -125,6 +178,29 @@ const LONG_TEXT_MAX = 2000;
 const id = (c: Context) => c.params[0] ?? "";
 const done = { ok: true };
 
+/** The only route whose body is a file and not JSON. */
+const FILE_ROUTE = /^\/checks\/(\w+)\/file$/;
+
+/** Counts while it reads, because the declared length can be missing or false. */
+async function readFile(request: Request): Promise<Uint8Array> {
+  const tooLarge = () =>
+    new ApiError(413, "fileTooLarge", "파일이 너무 커요. 견본 파일을 골라 주세요.");
+  if (Number(request.headers.get("content-length") ?? 0) > UPLOAD_LIMIT) throw tooLarge();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  for (;;) {
+    const part = await reader?.read();
+    if (!part || part.done) return Buffer.concat(chunks);
+    size += part.value.length;
+    if (size > UPLOAD_LIMIT) {
+      await reader?.cancel();
+      throw tooLarge();
+    }
+    chunks.push(part.value);
+  }
+}
+
 const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ["DELETE", /^\/ad-consent$/, (c) => (service.setAdConsent(c.db, member(c), false, c.now), done)],
   [
@@ -132,6 +208,7 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     /^\/bookmarks\/([\w-]+)$/,
     (c) => (service.setBookmark(c.db, member(c), id(c), false), done),
   ],
+  ["DELETE", /^\/checks\/submissions\/([\w-]+)$/, (c) => withdraw(c.db, member(c), id(c), c.clock)],
   [
     "DELETE",
     /^\/days\/([\w-]+)\/notes\/([\w-]+)$/,
@@ -142,12 +219,20 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     /^\/waitlist\/([\w-]+)$/,
     (c) => (service.setWaitlist(c.db, member(c), id(c), false, c.now), done),
   ],
+  ["GET", /^\/admin\/checks$/, (c) => (requireOperator(c), listSubmissions(c.db, c.now))],
+  [
+    "GET",
+    /^\/admin\/checks\/([\w-]+)\/file$/,
+    (c) => (requireOperator(c), image(openCopy(c.db, null, id(c), c.clock()))),
+  ],
   [
     "GET",
     /^\/admin\/venues\/([\w-]+)$/,
     (c) => (requireOperator(c), venueView(c.db, id(c), c.now)),
   ],
   ["GET", /^\/bookmarks$/, (c) => service.listBookmarks(c.db, member(c), c.now)],
+  ["GET", /^\/checks$/, (c) => myChecks(c.db, member(c), c.now)],
+  ["GET", /^\/checks\/files\/([\w-]+)$/, (c) => image(openCopy(c.db, member(c), id(c), c.clock()))],
   ["GET", /^\/cupids$/, (c) => listCupids(c.db, member(c), c.clock())],
   ["GET", /^\/days\/([\w-]+)$/, (c) => dayView(c.db, member(c), id(c), c.clock())],
   ["GET", /^\/days\/([\w-]+)\/report$/, (c) => loadReport(c.db, member(c), id(c), c.clock())],
@@ -172,6 +257,20 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     (c) => (member(c), service.roster(c.db, id(c), c.now)),
   ],
   ["GET", /^\/waitlist$/, (c) => service.listWaitlist(c.db, member(c), c.now)],
+  [
+    "POST",
+    /^\/admin\/checks\/([\w-]+)\/approve$/,
+    (c) => (requireOperator(c), approve(c.db, id(c), foundOf(c.body.found), c.clock)),
+  ],
+  [
+    "POST",
+    /^\/admin\/checks\/([\w-]+)\/reject$/,
+    (c) => {
+      requireOperator(c);
+      const found = c.body.found === null ? null : foundOf(c.body.found);
+      return reject(c.db, id(c), reasonOf(c.body.reason), found, c.clock);
+    },
+  ],
   [
     "POST",
     /^\/admin\/login$/,
@@ -221,6 +320,12 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ],
   [
     "POST",
+    /^\/checks\/(\w+)\/code$/,
+    (c) => submit(c.db, member(c), factOf(id(c)), sampleFileOfCode(text(c.body.code)), c.clock),
+  ],
+  ["POST", FILE_ROUTE, (c) => submit(c.db, member(c), factOf(id(c)), sampleFile(c.file), c.clock)],
+  [
+    "POST",
     /^\/cupids$/,
     (c) =>
       sendCupid(
@@ -265,6 +370,24 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     "POST",
     /^\/devices$/,
     (c) => (service.registerDevice(c.db, member(c), c.token ?? "", text(c.body.token)), done),
+  ],
+  [
+    "POST",
+    /^\/facts$/,
+    (c) => {
+      const { education, jobGroup } = c.body;
+      return saveFacts(
+        c.db,
+        member(c),
+        {
+          ...(education !== undefined && {
+            education: education === null ? null : text(education),
+          }),
+          ...(jobGroup !== undefined && { jobGroup: text(jobGroup) }),
+        },
+        c.clock
+      );
+    },
   ],
   ["POST", /^\/invite$/, (c) => (service.registerInvite(c.db, member(c), text(c.body.code)), done)],
   [
@@ -368,7 +491,16 @@ export async function handle(
       const match = method === request.method ? pattern.exec(path) : null;
       if (!match) continue;
       let body: Record<string, unknown> = {};
-      if (method === "POST") {
+      let file: Uint8Array = new Uint8Array();
+      if (pattern === FILE_ROUTE) {
+        // Browsers cannot send this type across sites without a CORS check.
+        if (!request.headers.get("content-type")?.startsWith("application/octet-stream"))
+          throw new ApiError(415, "contentType", "요청 형식을 확인해 주세요.");
+        // A visitor must not make the server read a file.
+        if (!userByToken(db, readToken(request), clock()))
+          throw new ApiError(401, "signInRequired", "로그인이 필요해요.");
+        file = await readFile(request);
+      } else if (method === "POST") {
         // Browsers cannot send this type across sites without a CORS check.
         if (!request.headers.get("content-type")?.startsWith("application/json"))
           throw new ApiError(415, "contentType", "요청 형식을 확인해 주세요.");
@@ -385,6 +517,7 @@ export async function handle(
         body,
         clock,
         db,
+        file,
         now,
         params: match.slice(1),
         request,
@@ -394,6 +527,7 @@ export async function handle(
         user: userByToken(db, token, now),
       };
       const result = await handler(context);
+      if (result instanceof Response) return result;
       const headers = new Headers({ "cache-control": "no-store" });
       const secure = url.protocol === "https:";
       if (path === "/admin/login") {

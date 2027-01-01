@@ -4,6 +4,7 @@ A demo of a rotation-dating booking service: a Next.js site and an Expo app that
 The people, meetups and reviews are fictional.
 
 There are no real payments, text messages or identity checks.
+An operator can check documents, but only the sample documents of this project, so a check proves nothing about a real person.
 
 ## Layout
 
@@ -59,6 +60,7 @@ The evening program has no rounds and no such exception, so show its code at eve
 Without `ADMIN_PASSWORD` nobody can check in.
 
 To try it, apply to "홍대 바로 시작 클래식" with a man and a woman.
+It needs no document check.
 It starts 30 minutes after the data was created, with four sample people whom the start checks in.
 During a round, scan the personal QR code of the other person or type their number.
 Both then see the profile of the other until the round ends, somebody ends the conversation, or somebody marks the number as wrong.
@@ -87,6 +89,37 @@ It moves the send of every open Cupid back by 7 days and prints their number.
 A sample person never sends a Cupid, so use a second account to receive one.
 
 An old database stops the server with a message that names `reset-data`.
+
+### Document checks
+
+A member can prove the marital status, the job and the education with a document.
+Most meetups need the check of the marital status before an application, and an operator must approve it, so they need `ADMIN_PASSWORD`.
+Two dates need no check: "홍대 바로 시작 클래식" and the ended evening meetup of each new member.
+The column `required_checks` of `schedules` holds the list for each date, and its default is the marital status.
+
+Never upload a real document.
+The app and the server accept only the files in `apps/web/public/samples`, and the server neither stores nor logs another file.
+An operator and the member can read a submitted document until the decision, a withdrawal, or 7 days. Then it is deleted.
+
+To try it:
+
+1. Open `/samples` on the site, and download a file or show its QR code on another screen.
+2. In the app, open "마이", then "인증", and choose the file or scan the code. The camera sends only the code and no photo.
+3. Open `/admin/checks`, enter what the document shows, and approve or reject it.
+
+| Result            | Document                                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| Approval          | "가족관계증명서 · 배우자 없음", or the one with the same job group or level that the member entered |
+| Married           | "가족관계증명서 · 배우자 있음"                                                                      |
+| Different content | One with another job group or level                                                                 |
+| Wrong type        | One for another fact                                                                                |
+| Unreadable        | "내용을 읽을 수 없는 서류"                                                                          |
+
+Other members see "인증 완료" for a checked fact and "본인 입력" for the others.
+They never see the company, the school, the exact job, or a rejection.
+
+`node scripts/make-samples.ts` in `apps/web` draws the samples again with the installed Chrome.
+This changes their bytes, so commit the files and the list together, and update the app and the server at the same time.
 
 ### Screen capture
 
@@ -141,8 +174,9 @@ pnpm build
 | No-show, late   | 30 days, then 90. Late: 7, 14 and 21 days from the third time, permanent from the sixth. No cancel after check-in.                                                                                            |
 | Waitlist        | Everybody waiting is told together. The first to pay gets the seat.                                                                                                                                           |
 | Offer           | 5 to 50% of the list price for one meetup, until 20:00 on the day before. The lower of this and the current price applies.                                                                                    |
+| Document check  | Marital status by default for each date, job and education optional. 7 days to review, then the document is deleted. A new value loses its check, and it cannot change while a paid meetup needs it.          |
 | Advertising     | Only with consent, and never from 21:00 to 08:00.                                                                                                                                                             |
-| Attendee list   | Birth-year band and job group only, for members, refreshed daily at 20:00.                                                                                                                                    |
+| Attendee list   | Birth-year band, job group and its check only, for members. The people are refreshed daily at 20:00, the job group and its check are current.                                                                 |
 | Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back.                                                                                   |
 | Profile         | App only. The introduction (300 characters) and the ideal type (100) are visible only while connected, not in the results. A Cupid also shows the sender's to the receiver, until the accept or the deadline. |
 | Check-in        | App only, from 30 minutes before the start. The code changes every 30 seconds, and 5 wrong codes block for 5 minutes.                                                                                         |

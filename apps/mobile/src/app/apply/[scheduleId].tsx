@@ -11,6 +11,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
+import { MissingChecks } from "@/components/MissingChecks";
 import { SignInGate } from "@/components/SignInGate";
 import { Bill, Box, Button, Check, Chip, Screen, Status, styles, T } from "@/components/ui";
 import { api, errorMessage, useSession } from "@/lib/session";
@@ -93,6 +94,14 @@ function Form() {
           loading={false}
           onRetry={reload}
         />
+      </Screen>
+    );
+
+  if (schedule.missingChecks.length > 0)
+    return (
+      <Screen footer={<MissingChecks missing={schedule.missingChecks} />}>
+        <T tone="h2">{data.meetup.title}</T>
+        <T tone="muted">{formatDateTime(schedule.startsAt)}</T>
       </Screen>
     );
 

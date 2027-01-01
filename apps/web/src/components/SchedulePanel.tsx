@@ -5,12 +5,16 @@ import {
   bestCoupon,
   birthYearsLabel,
   BLOCK_MESSAGES,
+  checkMark,
   CONSENTS,
   couponLabel,
+  DEMO_CHECK_NOTE,
+  factNames,
   formatDateTime,
   formatWon,
   GENDER_NAMES,
   GENDERS,
+  requiredChecksText,
   seatsLabel,
   usableCoupons,
   type Me,
@@ -91,6 +95,7 @@ export function SchedulePanel({
               <small>
                 남 {birthYearsLabel(s.birthYears.male)} · 여 {birthYearsLabel(s.birthYears.female)}
               </small>
+              <small>{requiredChecksText(s.requiredChecks)}</small>
               {s.earlyUntil && (
                 <small className="accent">얼리버드 · {formatDateTime(s.earlyUntil)}까지</small>
               )}
@@ -127,6 +132,12 @@ export function SchedulePanel({
         >
           신청하기
         </button>
+      )}
+      {selected.block === "checkRequired" && (
+        <p className="demo">
+          {factNames(selected.missingChecks)} 인증이 필요해요. 앱의 마이 → 인증에서 서류를 제출하고
+          승인을 받으면 여기에서도 신청할 수 있어요.
+        </p>
       )}
       {!me && <p className="muted">로그인하면 내 성별의 가격만 보여드려요.</p>}
       {open === "login" && (
@@ -193,7 +204,10 @@ function RosterSheet({ onClose, schedule }: { onClose: () => void; schedule: Sch
                   <ul>
                     {people.map((p, i) => (
                       <li key={i}>
-                        <span className="muted">{p.birthBand}</span> {p.jobGroup}
+                        <span className="muted">{p.birthBand}</span> {p.jobGroup}{" "}
+                        <span className={p.jobChecked ? "accent" : "muted"}>
+                          {checkMark(p.jobChecked)}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -202,8 +216,8 @@ function RosterSheet({ onClose, schedule }: { onClose: () => void; schedule: Sch
             })}
           </div>
           <p className="hint">
-            연령대와 직군만 공개해요. {formatDateTime(roster.updatedAt)}에 갱신해서 지금 신청 현황과
-            다를 수 있어요.
+            연령대와 직군만 공개해요. 명단은 {formatDateTime(roster.updatedAt)}에 갱신해서 지금 신청
+            현황과 다를 수 있어요. 직군과 인증 여부는 지금 상태예요. {DEMO_CHECK_NOTE}
           </p>
         </>
       )}

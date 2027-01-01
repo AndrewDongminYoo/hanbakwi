@@ -1,19 +1,19 @@
 import type { AnswerInput, ImpressionId, Relation } from "./answers.ts";
 import type { BlockReason, Payment, Refund } from "./booking.ts";
+import type { CheckState, Education, Fact, Found, RejectReason } from "./checks.ts";
 import type { ReceivedState, SentState } from "./cupids.ts";
 import type { PickPhase } from "./matching.ts";
 import type { Restriction } from "./penalties.ts";
-import type { Profile, ProfileCard } from "./profile.ts";
+import type { Profile, ProfileCard, ShownFacts } from "./profile.ts";
 import type { ReportGroup } from "./report.ts";
 import type { MeetupCard } from "./search.ts";
 import type { Coupon, Gender, Meetup, PerGender, ScheduleState } from "./types.ts";
 
-export interface Me {
+export interface Me extends ShownFacts {
   id: string;
   name: string;
   birthYear: number;
   gender: Gender;
-  jobGroup: string;
   /** When the member agreed to advertising, or null. */
   adConsentAt: number | null;
   /**
@@ -61,6 +61,9 @@ export interface ScheduleView {
   block: BlockReason | null;
   waitlisted: boolean;
   earlyUntil: number | null;
+  requiredChecks: readonly Fact[];
+  /** The required checks that the member does not have. Empty for a visitor. */
+  missingChecks: Fact[];
 }
 
 export interface MeetupDetail {
@@ -93,7 +96,7 @@ export interface Recommendations {
 
 export interface Roster {
   updatedAt: number;
-  people: Array<{ gender: Gender; birthBand: string; jobGroup: string }>;
+  people: Array<{ gender: Gender; birthBand: string; jobChecked: boolean; jobGroup: string }>;
 }
 
 export type OrderStatus = "cancelled" | "changed" | "meetupCancelled" | "paid";
@@ -129,6 +132,7 @@ export interface MatchPerson {
   id: string;
   seat: number;
   birthBand: string;
+  jobChecked: boolean;
   jobGroup: string;
   picked: boolean;
   /** Only for mutual matches. */
@@ -234,6 +238,38 @@ export interface ConnectInput {
   target: { card: string } | { number: number };
 }
 
+/** The facts of the member and their checks. Only the member gets this. */
+export interface MyChecks {
+  education: Education | null;
+  facts: Array<{
+    checkedAt: number | null;
+    /** When an open submission ends without a decision. */
+    endsAt: number | null;
+    fact: Fact;
+    /** Only after a rejection of the present value. */
+    reason: RejectReason | null;
+    state: CheckState;
+    /** Only while it is open. */
+    submissionId: string | null;
+  }>;
+  jobGroup: string;
+  /** From the document, only with the mark. */
+  jobTitle: string | null;
+}
+
+/** An open submission for the operator. Nothing in it names the member. */
+export interface AdminCheck {
+  fact: Fact;
+  id: string;
+  /** Of the last rejection of this value. */
+  lastReason: RejectReason | null;
+  /** The earlier rejections of this value. */
+  rejections: number;
+  sentAt: number;
+  /** Null for the marital status. */
+  value: string | null;
+}
+
 /** The day of a meetup for one member. */
 export interface DayView {
   scheduleId: string;
@@ -290,6 +326,7 @@ export interface DayView {
       id: string;
       /** What the other person gave to the member. */
       impressions: ImpressionId[];
+      jobChecked: boolean;
       jobGroup: string;
       metAt: number;
       number: number;
@@ -318,6 +355,7 @@ export interface DayView {
 /** The other person of a Cupid, as in the results. */
 export interface CupidPerson {
   birthBand: string;
+  jobChecked: boolean;
   jobGroup: string;
   metAt: number;
   number: number;
@@ -344,8 +382,8 @@ export interface SentCupid {
 }
 
 export interface ReceivedCupid extends Omit<SentCupid, "state"> {
-  /** The introduction and the ideal type, only before an accept. */
-  profile: Profile | null;
+  /** The profile with the facts that belong to it, only before an accept. */
+  profile: (Pick<ShownFacts, "education" | "maritalChecked"> & Profile) | null;
   /** One that is over without an accept is not in the list. */
   state: Exclude<ReceivedState, "over">;
 }
@@ -473,8 +511,11 @@ export function createClient({ baseUrl, getToken, onSignedOut }: ClientOptions) 
   type Ok = { ok: true };
   return {
     acceptCupid: (id: string) => call<Cupids>("POST", `/cupids/${id}/accept`, {}, DAY_TIMEOUT),
+    adminChecks: () => call<AdminCheck[]>("GET", "/admin/checks"),
     adminLogin: (password: string) => call<Ok>("POST", "/admin/login", { password }),
     adminLogout: () => call<Ok>("POST", "/admin/logout", {}),
+    approveCheck: (id: string, found: Found) =>
+      call<AdminCheck[]>("POST", `/admin/checks/${id}/approve`, { found }),
     bookmark: (meetupId: string, on: boolean) =>
       call<Ok>(on ? "PUT" : "DELETE", `/bookmarks/${meetupId}`),
     bookmarks: () => call<MeetupList>("GET", "/bookmarks"),
@@ -484,6 +525,7 @@ export function createClient({ baseUrl, getToken, onSignedOut }: ClientOptions) 
       call<OrderView>("POST", `/orders/${id}/change`, expected),
     checkIn: (scheduleId: string, code: string) =>
       call<DayView>("POST", `/days/${scheduleId}/check-in`, { code }, DAY_TIMEOUT),
+    checks: () => call<MyChecks>("GET", "/checks"),
     confirmExit: (scheduleId: string) =>
       call<VenueView>("POST", `/admin/venues/${scheduleId}/exit`, {}, DAY_TIMEOUT),
     connect: (scheduleId: string, input: ConnectInput) =>
@@ -524,11 +566,16 @@ export function createClient({ baseUrl, getToken, onSignedOut }: ClientOptions) 
     /** Null is the report about all meetups. */
     report: (scheduleId: string | null) =>
       call<ImpressionReport>("GET", scheduleId === null ? "/report" : `/days/${scheduleId}/report`),
+    rejectCheck: (id: string, reason: RejectReason, found: Found | null) =>
+      call<AdminCheck[]>("POST", `/admin/checks/${id}/reject`, { found, reason }),
     requestCode: (phone: string) => call<{ demoCode: string }>("POST", "/auth/request", { phone }),
     registerDevice: (token: string) => call<Ok>("POST", "/devices", { token }),
     registerInvite: (code: string) => call<Ok>("POST", "/invite", { code }),
     reviews: () => call<Review[]>("GET", "/reviews"),
     roster: (scheduleId: string) => call<Roster>("GET", `/schedules/${scheduleId}/roster`),
+    /** Only the named values change. */
+    saveFacts: (input: { education?: Education | null; jobGroup?: string }) =>
+      call<MyChecks>("POST", "/facts", input),
     saveProfile: (input: Profile) => call<Profile>("POST", "/profile", input),
     /** `lastId` is the newest notification that the member saw. */
     seeNotifications: (lastId: number) =>
@@ -545,6 +592,8 @@ export function createClient({ baseUrl, getToken, onSignedOut }: ClientOptions) 
     setAdConsent: (on: boolean) => call<Ok>(on ? "PUT" : "DELETE", "/ad-consent"),
     startRounds: (scheduleId: string) =>
       call<VenueView>("POST", `/admin/venues/${scheduleId}/start`, {}, DAY_TIMEOUT),
+    submitCode: (fact: Fact, code: string) =>
+      call<MyChecks>("POST", `/checks/${fact}/code`, { code }),
     submitPicks: (scheduleId: string, ids: string[]) =>
       call<MatchSession>("POST", `/matches/${scheduleId}/picks`, { ids }),
     venue: (scheduleId: string) =>
@@ -555,6 +604,7 @@ export function createClient({ baseUrl, getToken, onSignedOut }: ClientOptions) 
         identity,
         phone,
       }),
+    withdrawCheck: (id: string) => call<MyChecks>("DELETE", `/checks/submissions/${id}`),
     waitlist: () => call<WaitlistItem[]>("GET", "/waitlist"),
     waitlistToggle: (scheduleId: string, on: boolean) =>
       call<Ok>(on ? "PUT" : "DELETE", `/waitlist/${scheduleId}`),

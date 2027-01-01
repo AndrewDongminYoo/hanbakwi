@@ -1,13 +1,16 @@
 import {
   birthYearsLabel,
   BLOCK_MESSAGES,
+  checkMark,
   CONSENTS,
+  DEMO_CHECK_NOTE,
   formatDateTime,
   formatWon,
   GENDER_NAMES,
   GENDERS,
   programName,
   regionLabel,
+  requiredChecksText,
   seatsLabel,
   type Roster,
 } from "@hanbakwi/domain";
@@ -16,6 +19,7 @@ import { useCallback, useState } from "react";
 import { Pressable, View } from "react-native";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { CardRail } from "@/components/MeetupCard";
+import { MissingChecks } from "@/components/MissingChecks";
 import { TableArt } from "@/components/TableArt";
 import { Box, Button, colors, Screen, Sheet, Status, T } from "@/components/ui";
 import { api, errorMessage, useSession } from "@/lib/session";
@@ -67,6 +71,8 @@ export default function Meetup() {
         }
       />
     );
+  } else if (selected?.block === "checkRequired") {
+    action = <MissingChecks missing={selected.missingChecks} />;
   } else if (selected) {
     action = (
       <Button
@@ -159,6 +165,7 @@ export default function Meetup() {
               <T tone="muted">
                 남 {birthYearsLabel(s.birthYears.male)} · 여 {birthYearsLabel(s.birthYears.female)}
               </T>
+              <T tone="muted">{requiredChecksText(s.requiredChecks)}</T>
               {s.earlyUntil && <T tone="accent">얼리버드 · {formatDateTime(s.earlyUntil)}까지</T>}
               {seats && (
                 <T style={{ fontSize: 14 }} tone="strong">
@@ -223,6 +230,7 @@ export default function Meetup() {
                       <View key={i}>
                         <T tone="muted">{p.birthBand}</T>
                         <T style={{ fontSize: 15 }}>{p.jobGroup}</T>
+                        <T tone={p.jobChecked ? "accent" : "muted"}>{checkMark(p.jobChecked)}</T>
                       </View>
                     ))}
                   </View>
@@ -230,8 +238,8 @@ export default function Meetup() {
               })}
             </View>
             <T tone="muted">
-              연령대와 직군만 공개해요. {formatDateTime(roster.updatedAt)}에 갱신해서 지금 신청
-              현황과 다를 수 있어요.
+              연령대와 직군만 공개해요. 명단은 {formatDateTime(roster.updatedAt)}에 갱신해서 지금
+              신청 현황과 다를 수 있어요. 직군과 인증 여부는 지금 상태예요. {DEMO_CHECK_NOTE}
             </T>
           </>
         )}

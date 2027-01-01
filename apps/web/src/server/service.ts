@@ -21,6 +21,7 @@ import {
   kstDayNumber,
   LOW_SEATS,
   MAX_PICKS,
+  missingChecks,
   meetupEnd,
   mutualMatches,
   pickPhase,
@@ -57,6 +58,7 @@ import {
   type Recommendations,
   type Review,
   type Roster,
+  type Fact,
   type Schedule,
   type ScheduleState,
   type WaitlistItem,
@@ -64,6 +66,7 @@ import {
 import { deleteExpiredNotes } from "./answers.ts";
 import { hash, type User } from "./auth.ts";
 import { captureBlockIn, loadCheckIn, loadDay, settleArrivals } from "./check-in.ts";
+import { checkedFacts, endSubmissions, shownFacts } from "./checks.ts";
 import { returnDueCupids } from "./cupids.ts";
 import { joinTransaction, transaction, type Db } from "./db.ts";
 import { announceResults } from "./results.ts";
@@ -135,6 +138,7 @@ export interface ScheduleRow {
   born_male_to: number | null;
   born_female_from: number | null;
   born_female_to: number | null;
+  required_checks: string;
   taken_male: number;
   taken_female: number;
 }
@@ -169,6 +173,7 @@ export function toSchedule(r: ScheduleRow, now: number): Schedule {
     listPrice: { female: r.list_female, male: r.list_male },
     meetupId: r.meetup_id,
     price: { female: price("female"), male: price("male") },
+    requiredChecks: JSON.parse(r.required_checks) as Fact[],
     startsAt: r.starts_at,
     state: r.state,
     taken: { female: r.taken_female, male: r.taken_male },
@@ -262,6 +267,7 @@ export function settle(db: Db, now: number): void {
   announceResults(db, now);
   returnDueCupids(db, now);
   deleteExpiredNotes(db, now);
+  endSubmissions(db, now);
 }
 
 function settleStates(db: Db, now: number): void {
@@ -359,6 +365,7 @@ export function meetupDetail(db: Db, user: User | null, id: string, now: number)
   const meetup = loadMeetup(db, id);
   const upcoming = upcomingSchedules(db, now);
   const penalties = user ? loadPenalties(db, user.id) : [];
+  const checked = user ? checkedFacts(db, user.id) : null;
   const applied = new Set(
     user
       ? all<{ id: string }>(
@@ -389,13 +396,20 @@ export function meetupDetail(db: Db, user: User | null, id: string, now: number)
       .map((s) => ({
         birthYears: s.birthYears,
         block: user
-          ? blockReason(s, user, { alreadyApplied: applied.has(s.id), now, penalties })
+          ? blockReason(s, user, {
+              alreadyApplied: applied.has(s.id),
+              checked: checked ?? new Set(),
+              now,
+              penalties,
+            })
           : null,
         earlyUntil: s.earlyUntil,
         id: s.id,
         listPrice: s.listPrice,
         lowSeats: { female: low(s, "female"), male: low(s, "male") },
+        missingChecks: checked ? missingChecks(s.requiredChecks, checked) : [],
         price: s.price,
+        requiredChecks: s.requiredChecks,
         startsAt: s.startsAt,
         state: s.state,
         waitlisted: waiting.has(s.id),
@@ -415,9 +429,9 @@ export function meetupDetail(db: Db, user: User | null, id: string, now: number)
 export function roster(db: Db, scheduleId: string, now: number): Roster {
   loadSchedule(db, scheduleId, now);
   const updatedAt = rosterSnapshotAt(now);
-  const rows = all<{ birthYear: number; gender: Gender; jobGroup: string }>(
+  const rows = all<{ birthYear: number; gender: Gender; jobChecked: number; jobGroup: string }>(
     db,
-    `SELECT u.gender, u.birth_year AS birthYear, u.job_group AS jobGroup
+    `SELECT u.gender, u.birth_year AS birthYear, u.job_group AS jobGroup, u.job_checked_at IS NOT NULL AS jobChecked
     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.schedule_id = ? AND o.status = 'paid' AND o.created_at <= ?
     ORDER BY u.job_group, u.birth_year`,
     scheduleId,
@@ -427,6 +441,7 @@ export function roster(db: Db, scheduleId: string, now: number): Roster {
     people: rows.map((r) => ({
       birthBand: birthBand(r.birthYear),
       gender: r.gender,
+      jobChecked: r.jobChecked === 1,
       jobGroup: r.jobGroup,
     })),
     updatedAt,
@@ -442,6 +457,7 @@ export function me(db: Db, user: User, now: number): Me {
     user.id
   );
   return {
+    ...shownFacts(db, user.id),
     adConsentAt: consent?.at ?? null,
     birthYear: user.birthYear,
     captureBlockInMs: captureBlockIn(db, user, now),
@@ -451,7 +467,6 @@ export function me(db: Db, user: User, now: number): Me {
     id: user.id,
     inviteCode: user.inviteCode,
     inviteUsed: user.invitedBy !== null,
-    jobGroup: user.jobGroup,
     name: user.name,
     notifications: all(
       db,
@@ -584,6 +599,7 @@ export function setWaitlist(
     const s = loadSchedule(db, scheduleId, now);
     const reason = blockReason(s, user, {
       alreadyApplied: hasActiveOrder(db, user, scheduleId),
+      checked: checkedFacts(db, user.id),
       now,
       penalties: loadPenalties(db, user.id),
     });
@@ -728,6 +744,7 @@ export function createOrder(
     const s = loadSchedule(db, input.scheduleId, now);
     const reason = blockReason(s, user, {
       alreadyApplied: hasActiveOrder(db, user, s.id),
+      checked: checkedFacts(db, user.id),
       now,
       penalties: loadPenalties(db, user.id),
     });
@@ -935,10 +952,17 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
   const people =
     phase === "upcoming" || !picksOn
       ? []
-      : all<{ birthYear: number; id: string; jobGroup: string; name: string; phone: string }>(
+      : all<{
+          birthYear: number;
+          id: string;
+          jobChecked: number;
+          jobGroup: string;
+          name: string;
+          phone: string;
+        }>(
           db,
-          `SELECT u.id, u.name, u.phone, u.birth_year AS birthYear, u.job_group AS jobGroup FROM orders o JOIN users u ON u.id = o.user_id
-     WHERE o.schedule_id = ? AND o.status = 'paid' AND u.gender != ? ORDER BY o.rowid`,
+          `SELECT u.id, u.name, u.phone, u.birth_year AS birthYear, u.job_group AS jobGroup, u.job_checked_at IS NOT NULL AS jobChecked
+     FROM orders o JOIN users u ON u.id = o.user_id WHERE o.schedule_id = ? AND o.status = 'paid' AND u.gender != ? ORDER BY o.rowid`,
           scheduleId,
           user.gender
         );
@@ -961,6 +985,7 @@ function matchSession(db: Db, user: User, scheduleId: string, now: number): Matc
       birthBand: birthBand(p.birthYear),
       contact: matched.includes(p.id) ? { name: p.name, phone: p.phone } : null,
       id: p.id,
+      jobChecked: p.jobChecked === 1,
       jobGroup: p.jobGroup,
       picked: picks.some((k) => k.from === user.id && k.to === p.id),
       seat: i + 1,

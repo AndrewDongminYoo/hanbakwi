@@ -1,4 +1,11 @@
-import { couponLabel, formatDate, formatDateTime, formatWon, GENDER_NAMES } from "@hanbakwi/domain";
+import {
+  checkMark,
+  couponLabel,
+  formatDate,
+  formatDateTime,
+  formatWon,
+  GENDER_NAMES,
+} from "@hanbakwi/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdConsent, InviteForm, LogoutButton } from "@/components/MyActions";
@@ -14,7 +21,7 @@ export default async function Page() {
     <div className="narrow">
       <h1>{my.name}님</h1>
       <p className="muted">
-        {my.birthYear}년생 · {GENDER_NAMES[my.gender]} · {my.jobGroup}
+        {my.birthYear}년생 · {GENDER_NAMES[my.gender]} · {my.jobGroup} ({checkMark(my.jobChecked)})
       </p>
       {my.restriction.active && (
         <p className="warn box">
@@ -37,6 +44,15 @@ export default async function Page() {
           <span className="muted">자리가 나면 알려드려요</span>
         </Link>
       </div>
+      {!my.maritalChecked && (
+        <p className="demo">
+          대부분의 모임은 혼인 여부 인증을 마쳐야 신청할 수 있어요. 앱의 마이 → 인증에서 견본 서류를
+          제출해 주세요.{" "}
+          <Link className="link" href="/samples">
+            견본 서류 보기
+          </Link>
+        </p>
+      )}
       <section>
         <h2>쿠폰과 금액권</h2>
         <div className="box">

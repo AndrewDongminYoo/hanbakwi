@@ -21,7 +21,11 @@ function apiBaseUrl(): string {
   return `http://${host}:3000`;
 }
 
+export const apiAddress = apiBaseUrl();
+
 let token: string | null = null;
+/** For a request that the client of the API cannot send. */
+export const apiToken = () => token;
 /** Grows when a session is over, so that a late answer cannot bring its member back. */
 let ended = 0;
 /** The number of the last request about the member, and of the newest one with a shown answer. */
@@ -29,7 +33,7 @@ let asked = 0;
 let shown = 0;
 let forgetMember: () => void = () => undefined;
 export const api = createClient({
-  baseUrl: apiBaseUrl(),
+  baseUrl: apiAddress,
   getToken: () => token,
   // A late refusal can be about the session before this one.
   onSignedOut: (used) => {

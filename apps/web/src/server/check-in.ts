@@ -5,20 +5,24 @@ import {
   CHECK_IN_OPENS_MS,
   checkInOpen,
   CODE_MS,
+  factNames,
   firstRound,
   hasRounds,
   meetupEnd,
+  missingChecks,
   partnerNumber,
   roundAt,
   tableOf,
   type DayRound,
   type DayView,
+  type Fact,
   type Gender,
   type ProgramId,
   type ScheduleState,
 } from "@hanbakwi/domain";
 import { answerState } from "./answers.ts";
 import type { User } from "./auth.ts";
+import { checkedFacts } from "./checks.ts";
 import { connectionState } from "./connections.ts";
 import { returnDueCupids } from "./cupids.ts";
 import { joinTransaction, transaction, type Db } from "./db.ts";
@@ -41,12 +45,14 @@ export interface Day {
   startedAt: number | null;
   startsAt: number;
   state: ScheduleState;
+  /** A list of facts as JSON. */
+  requiredChecks: string;
   title: string;
   venue: string;
 }
 
 export const DAY_SQL = `SELECT s.id, s.starts_at AS startsAt, s.state, s.venue, s.check_in_secret AS secret,
-  s.started_at AS startedAt, s.left_at AS leftAt, s.rounds, s.revision, m.title, m.program_id AS programId, m.duration_minutes AS durationMinutes
+  s.started_at AS startedAt, s.left_at AS leftAt, s.rounds, s.revision, s.required_checks AS requiredChecks, m.title, m.program_id AS programId, m.duration_minutes AS durationMinutes
   FROM schedules s JOIN meetups m ON m.id = s.meetup_id`;
 
 export function loadDay(db: Db, id: string): Day {
@@ -54,6 +60,10 @@ export function loadDay(db: Db, id: string): Day {
   if (!day) throw new ApiError(404, "notFound", "모임을 찾을 수 없어요.");
   return day;
 }
+
+/** The required checks of this date that the person does not have. */
+export const missingFor = (db: Db, day: Day, userId: string): Fact[] =>
+  missingChecks(JSON.parse(day.requiredChecks) as Fact[], checkedFacts(db, userId));
 
 /** From the time when the check-in opens until the end, also for a member who does not check in. */
 export function captureBlockIn(db: Db, user: User, now: number): number | null {
@@ -154,6 +164,13 @@ export function checkIn(
         "지금은 체크인할 수 없어요. 모임 시작 30분 전부터 끝날 때까지 할 수 있어요."
       );
     if (!loadCheckIn(db, scheduleId, user.id)) {
+      const missing = missingFor(db, day, user.id);
+      if (missing.length > 0)
+        throw new ApiError(
+          409,
+          "checkRequired",
+          `이 모임은 인증이 필요해요: ${factNames(missing)}. 운영자에게 알려 주세요.`
+        );
       if (isBlocked(db, scheduleId, user.id, now))
         throw new ApiError(
           429,

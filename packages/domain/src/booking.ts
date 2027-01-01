@@ -1,3 +1,4 @@
+import { missingChecks, type Fact } from "./checks.ts";
 import { restrictionAt } from "./penalties.ts";
 import { DAY, daysUntil, kstDayNumber, kstTime } from "./time.ts";
 import {
@@ -28,12 +29,13 @@ export function acceptsBirthYear(s: Schedule, viewer: Viewer): boolean {
 }
 
 export type BlockReason =
-  "age" | "alreadyApplied" | "cancelled" | "restricted" | "soldOut" | "started";
+  "age" | "alreadyApplied" | "cancelled" | "checkRequired" | "restricted" | "soldOut" | "started";
 
 export const BLOCK_MESSAGES: Record<BlockReason, string> = {
   age: "이 일정의 참여 연령에 해당하지 않아요.",
   alreadyApplied: "이미 신청한 일정이에요.",
   cancelled: "취소된 일정이에요.",
+  checkRequired: "필수 인증을 마치면 신청할 수 있어요.",
   restricted: "이용 제한 기간에는 신청할 수 없어요.",
   soldOut: "자리가 모두 찼어요. 대기 등록을 하면 빈자리가 났을 때 알려드려요.",
   started: "이미 시작한 일정이에요.",
@@ -42,13 +44,19 @@ export const BLOCK_MESSAGES: Record<BlockReason, string> = {
 export function blockReason(
   s: Schedule,
   viewer: Viewer,
-  context: { alreadyApplied: boolean; now: number; penalties: readonly Penalty[] }
+  context: {
+    alreadyApplied: boolean;
+    checked: ReadonlySet<Fact>;
+    now: number;
+    penalties: readonly Penalty[];
+  }
 ): BlockReason | null {
   if (s.state === "cancelled") return "cancelled";
   if (s.startsAt <= context.now) return "started";
   if (context.alreadyApplied) return "alreadyApplied";
   if (restrictionAt(context.penalties, context.now).active) return "restricted";
   if (!acceptsBirthYear(s, viewer)) return "age";
+  if (missingChecks(s.requiredChecks, context.checked).length > 0) return "checkRequired";
   if (seatsLeft(s, viewer.gender) === 0) return "soldOut";
   return null;
 }

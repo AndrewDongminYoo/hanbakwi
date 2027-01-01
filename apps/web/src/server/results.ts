@@ -28,6 +28,7 @@ export function resultsOf(db: Db, user: User, day: Day, now: number): DayView["r
     birthYear: number;
     id: string;
     impressions: string | null;
+    jobChecked: number;
     jobGroup: string;
     metAt: number;
     mine: Choice | null;
@@ -39,7 +40,7 @@ export function resultsOf(db: Db, user: User, day: Day, now: number): DayView["r
   }>(
     db,
     `SELECT c.id, c.round, c.at AS metAt, p.number, u.birth_year AS birthYear, u.job_group AS jobGroup,
-      u.name, u.phone, mine.choice AS mine, theirs.choice AS theirs, theirs.impressions
+      u.job_checked_at IS NOT NULL AS jobChecked, u.name, u.phone, mine.choice AS mine, theirs.choice AS theirs, theirs.impressions
     FROM connections c ${PARTNER_SQL} JOIN users u ON u.id = p.user_id
     LEFT JOIN answers mine ON mine.connection_id = c.id AND mine.author_id = ?
     LEFT JOIN answers theirs ON theirs.connection_id = c.id AND theirs.author_id = p.user_id
@@ -64,6 +65,7 @@ export function resultsOf(db: Db, user: User, day: Day, now: number): DayView["r
       cupid: cupids.get(r.id) ?? null,
       id: r.id,
       impressions: IMPRESSIONS.map((i) => i.id).filter((id) => given.includes(id)),
+      jobChecked: r.jobChecked === 1,
       jobGroup: r.jobGroup,
       metAt: r.metAt,
       number: r.number,

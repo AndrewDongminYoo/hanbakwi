@@ -1,4 +1,4 @@
-import { couponLabel, formatDateTime, formatWon, GENDER_NAMES } from "@hanbakwi/domain";
+import { couponLabel, formatDateTime, formatWon, GENDER_NAMES, jobLabel } from "@hanbakwi/domain";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { AppState, Linking, Platform, TextInput, View } from "react-native";
@@ -73,7 +73,7 @@ function Profile() {
         <View>
           <T tone="h1">{me.name}님</T>
           <T tone="muted">
-            {me.birthYear}년생 · {GENDER_NAMES[me.gender]} · {me.jobGroup}
+            {me.birthYear}년생 · {GENDER_NAMES[me.gender]} · {jobLabel(me)}
           </T>
         </View>
       </TopBar>
@@ -86,6 +86,15 @@ function Profile() {
       )}
       <View>
         <NavRow href="/profile" label="내 프로필" note="자기소개, 이상형" />
+        <NavRow
+          href="/checks"
+          label="인증"
+          note={
+            me.maritalChecked
+              ? "혼인 여부, 직장, 학력"
+              : "모임을 신청하려면 혼인 여부 인증이 필요해요"
+          }
+        />
         <NavRow href="/report" label="나의 매력 보고서" note="받은 첫인상과 매력" />
         <NavRow href="/cupids" label="큐피드" note="받은 큐피드와 보낸 큐피드" />
         <NavRow href="/orders" label="내 신청" note="신청, 취소, 환불" />

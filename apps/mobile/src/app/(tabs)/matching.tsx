@@ -1,6 +1,8 @@
 import {
   cupidLeft,
+  DEMO_CHECK_NOTE,
   formatDateTime,
+  jobLabel,
   MAX_PICKS,
   openCupids,
   PICK_WINDOW,
@@ -213,6 +215,7 @@ function Picks({
         </T>
       )}
       {!canPick && !s.submitted && <T tone="muted">선택 기간이 끝났어요.</T>}
+      {s.people.length > 0 && <T tone="muted">{DEMO_CHECK_NOTE}</T>}
       {s.people.map((p) => {
         const on = canPick ? chosen.includes(p.id) : p.picked;
         return (
@@ -236,7 +239,7 @@ function Picks({
           >
             <T tone="strong">{p.seat}번</T>
             <T style={{ flex: 1 }} tone="muted">
-              {p.birthBand} · {p.jobGroup}
+              {p.birthBand} · {jobLabel(p)}
             </T>
             {on && <T tone="accent">골랐어요</T>}
           </Pressable>

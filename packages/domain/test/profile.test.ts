@@ -84,15 +84,22 @@ test("the own name is refused, but a short name can be part of a word", () => {
 test("the card has no name, phone number or ID", () => {
   const member = {
     birthYear: 1993,
+    education: { checked: false, level: "대졸" } as const,
     id: "secret-id",
+    jobChecked: true,
     jobGroup: "개발·데이터",
+    jobTitle: "데이터 분석가",
+    maritalChecked: true,
     name: NAME,
     phone: "01012345678",
   };
   assert.deepEqual(toProfileCard(member, { idealType: "나", introduction: "가" }), {
     birthBand: birthBand(1993),
+    education: { checked: false, level: "대졸" },
     idealType: "나",
     introduction: "가",
+    jobChecked: true,
     jobGroup: "개발·데이터",
+    maritalChecked: true,
   });
 });

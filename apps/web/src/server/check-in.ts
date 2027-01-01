@@ -61,6 +61,10 @@ export function loadDay(db: Db, id: string): Day {
   return day;
 }
 
+/** The required checks of this date that the person does not have. */
+export const missingFor = (db: Db, day: Day, userId: string): Fact[] =>
+  missingChecks(JSON.parse(day.requiredChecks) as Fact[], checkedFacts(db, userId));
+
 /** From the time when the check-in opens until the end, also for a member who does not check in. */
 export function captureBlockIn(db: Db, user: User, now: number): number | null {
   const waits = all<Day>(
@@ -160,10 +164,7 @@ export function checkIn(
         "지금은 체크인할 수 없어요. 모임 시작 30분 전부터 끝날 때까지 할 수 있어요."
       );
     if (!loadCheckIn(db, scheduleId, user.id)) {
-      const missing = missingChecks(
-        JSON.parse(day.requiredChecks) as Fact[],
-        checkedFacts(db, user.id)
-      );
+      const missing = missingFor(db, day, user.id);
       if (missing.length > 0)
         throw new ApiError(
           409,

@@ -30,6 +30,8 @@ import {
   meetup,
   MINUTE,
   PASSWORD,
+  start,
+  venue,
   talked,
   type App,
   type Person,
@@ -109,6 +111,39 @@ test("a date can need two checks", async () => {
   assert.deepEqual(code(await a.buy(token, schedule)), [409, "checkRequired"]);
   mark(a, id, "job");
   assert.equal((await a.buy(token, schedule)).status, 200);
+});
+
+test("the start checks in only the sample people with the required checks", async () => {
+  const a = app();
+  require(a, "ready", ["marital", "job"]);
+  const people = a.db
+    .prepare(
+      `SELECT u.id, u.job_checked_at IS NOT NULL AS job FROM orders o JOIN users u ON u.id = o.user_id
+      WHERE o.schedule_id = 'ready' AND o.status = 'paid'`
+    )
+    .all();
+  assert.deepEqual([...new Set(people.map((w) => w.job))].sort(), [0, 1]);
+  a.clock.now += 30 * MINUTE;
+  const cookie = await a.operator(PASSWORD);
+  const seen = (await venue(a, cookie, "ready")).data;
+  assert.deepEqual(
+    [seen.present, seen.paid],
+    [
+      { female: 1, male: 1 },
+      { female: 2, male: 2 },
+    ]
+  );
+  assert.equal((await start(a, cookie, "ready")).status, 200);
+  const came = a.db
+    .prepare("SELECT user_id AS id FROM check_ins WHERE schedule_id = 'ready'")
+    .all();
+  assert.deepEqual(
+    came.map((c) => c.id).sort(),
+    people
+      .filter((w) => w.job)
+      .map((w) => w.id)
+      .sort()
+  );
 });
 
 test("an offer goes only to members with the check", async () => {

@@ -20,10 +20,13 @@ import { Sheet } from "./Sheet";
 export function CheckReview({ initial }: { initial: AdminCheck[] }) {
   const [list, setList] = useState(initial);
   const [problem, setProblem] = useState<string | null>(null);
+  /** One decision at a time, because each answer replaces the whole list. */
+  const [busy, setBusy] = useState(false);
 
   /** Returns why the decision failed, or null. */
   async function decide(send: () => Promise<AdminCheck[]>): Promise<string | null> {
     setProblem(null);
+    setBusy(true);
     try {
       setList(await send());
       return null;
@@ -35,6 +38,8 @@ export function CheckReview({ initial }: { initial: AdminCheck[] }) {
         return null;
       }
       return errorMessage(e);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -47,23 +52,24 @@ export function CheckReview({ initial }: { initial: AdminCheck[] }) {
       )}
       {list.length === 0 && <p className="box">확인할 서류가 없어요.</p>}
       {list.map((check) => (
-        <Card check={check} decide={decide} key={check.id} />
+        <Card busy={busy} check={check} decide={decide} key={check.id} />
       ))}
     </>
   );
 }
 
 function Card({
+  busy,
   check,
   decide,
 }: {
+  busy: boolean;
   check: AdminCheck;
   decide: (send: () => Promise<AdminCheck[]>) => Promise<string | null>;
 }) {
   const [found, setFound] = useState<Found | null>(null);
   const [reason, setReason] = useState<RejectReason | "">("");
   const [asking, setAsking] = useState<"approve" | "reject" | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name = FACT_NAMES[check.fact];
   const married = found?.fact === "marital" && found.married;
@@ -73,13 +79,11 @@ function Card({
     (found.fact !== "job" || (found.jobGroup !== "" && found.title.trim() !== ""));
 
   async function send() {
-    setBusy(true);
     const failed = await decide(() =>
       asking === "approve" && found
         ? api.approveCheck(check.id, found)
         : api.rejectCheck(check.id, why as RejectReason, complete ? found : null)
     );
-    setBusy(false);
     setAsking(null);
     setError(failed);
   }
@@ -154,7 +158,7 @@ function Card({
       </div>
       {asking && (
         <Sheet
-          onClose={() => setAsking(null)}
+          onClose={() => !busy && setAsking(null)}
           title={asking === "approve" ? "승인할까요?" : "반려할까요?"}
         >
           <p>

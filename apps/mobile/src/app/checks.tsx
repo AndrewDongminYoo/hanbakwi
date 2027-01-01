@@ -149,6 +149,15 @@ function FactBox({
     setFailed(file);
   };
 
+  // The response of an upload can be lost although the server has the document.
+  useEffect(() => {
+    if (!submissionId) return;
+    kept.current?.discard();
+    kept.current = null;
+    setFailed(null);
+    setError(null);
+  }, [submissionId]);
+
   const value =
     fact === "job" ? checks.jobGroup : fact === "education" ? checks.education : NOT_MARRIED;
   const canSubmit = state === "entered" || state === "rejected" || state === "ended";

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -7,6 +8,7 @@ import {
   kstDayNumber,
   sampleById,
   sampleCode,
+  SAMPLES,
   UPLOAD_LIMIT,
   type AdminCheck,
   type Cupids,
@@ -171,8 +173,14 @@ test("each place shows the marks, and only the profile has more than the job gro
     facts
   );
   assert.equal(seen.day.results?.people[0]?.jobChecked, true);
-  assert.ok(seen.roster.people.some((p) => p.jobChecked));
-  assert.ok(seen.matches.some((m) => m.people.some((p) => p.jobChecked)));
+  // Two of the six members have a checked job. In the evening, every second sample person has one.
+  assert.equal(seen.roster.people.filter((p) => p.jobChecked).length, 2);
+  assert.equal(seen.roster.people.length, 6);
+  const evening = seen.matches.find((m) => m.people.length > 0);
+  assert.deepEqual(
+    evening?.people.map((p) => p.jobChecked),
+    [true, false, true, false, true, false]
+  );
   for (const part of [seen.day, seen.matches, seen.roster])
     assert.ok(!/대졸|maritalChecked/.test(JSON.stringify(part)));
   assert.ok(!JSON.stringify([running, seen]).includes("비밀 직업"));
@@ -264,6 +272,11 @@ test("a member submits each fact, by a file and by a code", async () => {
     ["job", "개발·데이터", null, 1],
     ["education", "대졸", null, 1],
   ]);
+});
+
+test("the list of samples has the hash of each file", () => {
+  for (const s of SAMPLES)
+    assert.equal(createHash("sha256").update(FILE(s.id)).digest("hex"), s.sha256, s.id);
 });
 
 test("a repeated submission keeps the first one", async () => {

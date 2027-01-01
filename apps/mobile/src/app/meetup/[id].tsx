@@ -4,7 +4,6 @@ import {
   checkMark,
   CONSENTS,
   DEMO_CHECK_NOTE,
-  factNames,
   formatDateTime,
   formatWon,
   GENDER_NAMES,
@@ -20,6 +19,7 @@ import { useCallback, useState } from "react";
 import { Pressable, View } from "react-native";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { CardRail } from "@/components/MeetupCard";
+import { MissingChecks } from "@/components/MissingChecks";
 import { TableArt } from "@/components/TableArt";
 import { Box, Button, colors, Screen, Sheet, Status, T } from "@/components/ui";
 import { api, errorMessage, useSession } from "@/lib/session";
@@ -72,12 +72,7 @@ export default function Meetup() {
       />
     );
   } else if (selected?.block === "checkRequired") {
-    action = (
-      <>
-        <T tone="muted">{factNames(selected.missingChecks)} 인증을 마치면 신청할 수 있어요.</T>
-        <Button label="인증하러 가기" onPress={() => router.push("/checks")} />
-      </>
-    );
+    action = <MissingChecks missing={selected.missingChecks} />;
   } else if (selected) {
     action = (
       <Button

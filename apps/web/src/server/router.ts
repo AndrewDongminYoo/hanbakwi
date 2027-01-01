@@ -1,14 +1,18 @@
 import {
   ApiError,
+  EDUCATIONS,
   FACTS,
   OFFER_MAX_PEOPLE,
   parseFilter,
+  REJECT_TEXTS,
   UPLOAD_LIMIT,
   type AnswerInput,
   type Gender,
   type ConnectInput,
   type Fact,
+  type Found,
   type IdentityInput,
+  type RejectReason,
 } from "@hanbakwi/domain";
 import {
   ADMIN_COOKIE,
@@ -31,8 +35,11 @@ import {
 import { checkIn, dayView } from "./check-in.ts";
 import { connect, endConnection, markWrong } from "./connections.ts";
 import {
+  approve,
+  listSubmissions,
   myChecks,
   openCopy,
+  reject,
   sampleFile,
   sampleFileOfCode,
   saveFacts,
@@ -105,6 +112,23 @@ function factOf(value: unknown): Fact {
   const fact = FACTS.find((f) => f === value);
   if (!fact) throw missing();
   return fact;
+}
+/** What the operator read in the document. The values are compared later. */
+function foundOf(value: unknown): Found {
+  const v = value as Record<string, unknown> | null | undefined;
+  if (typeof v !== "object" || v === null) throw bad();
+  if (v.fact === "marital" && typeof v.married === "boolean")
+    return { fact: "marital", married: v.married };
+  if (v.fact === "job") return { fact: "job", jobGroup: text(v.jobGroup), title: text(v.title) };
+  const level = EDUCATIONS.find((e) => e === v.level);
+  if (v.fact === "education" && level) return { fact: "education", level };
+  throw bad();
+}
+function reasonOf(value: unknown): RejectReason {
+  const reasons = Object.keys(REJECT_TEXTS) as RejectReason[];
+  const reason = reasons.find((r) => r === value);
+  if (!reason) throw bad();
+  return reason;
 }
 /** A document must not stay in a cache. */
 const image = (bytes: Uint8Array) =>
@@ -195,6 +219,12 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     /^\/waitlist\/([\w-]+)$/,
     (c) => (service.setWaitlist(c.db, member(c), id(c), false, c.now), done),
   ],
+  ["GET", /^\/admin\/checks$/, (c) => (requireOperator(c), listSubmissions(c.db, c.now))],
+  [
+    "GET",
+    /^\/admin\/checks\/([\w-]+)\/file$/,
+    (c) => (requireOperator(c), image(openCopy(c.db, null, id(c), c.clock()))),
+  ],
   [
     "GET",
     /^\/admin\/venues\/([\w-]+)$/,
@@ -227,6 +257,20 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     (c) => (member(c), service.roster(c.db, id(c), c.now)),
   ],
   ["GET", /^\/waitlist$/, (c) => service.listWaitlist(c.db, member(c), c.now)],
+  [
+    "POST",
+    /^\/admin\/checks\/([\w-]+)\/approve$/,
+    (c) => (requireOperator(c), approve(c.db, id(c), foundOf(c.body.found), c.clock)),
+  ],
+  [
+    "POST",
+    /^\/admin\/checks\/([\w-]+)\/reject$/,
+    (c) => {
+      requireOperator(c);
+      const found = c.body.found === null ? null : foundOf(c.body.found);
+      return reject(c.db, id(c), reasonOf(c.body.reason), found, c.clock);
+    },
+  ],
   [
     "POST",
     /^\/admin\/login$/,

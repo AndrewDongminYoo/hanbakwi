@@ -8,9 +8,11 @@ import {
   sampleById,
   sampleCode,
   UPLOAD_LIMIT,
+  type AdminCheck,
   type Cupids,
   type DayView,
   type Fact,
+  type Found,
   type MatchSession,
   type Me,
   type MyChecks,
@@ -19,7 +21,17 @@ import {
 import { offerDraft } from "../src/server/offers.ts";
 import { handle } from "../src/server/router.ts";
 import { app, START } from "./app.ts";
-import { anonymous, code, END, meetup, MINUTE, talked, type App, type Person } from "./meetup.ts";
+import {
+  anonymous,
+  code,
+  END,
+  meetup,
+  MINUTE,
+  PASSWORD,
+  talked,
+  type App,
+  type Person,
+} from "./meetup.ts";
 
 type Refusal = { code: string };
 const COLUMNS: Record<Fact, string> = {
@@ -488,4 +500,207 @@ test("the own answers have the facts of the member", async () => {
     [me.jobGroup, me.jobChecked, me.education, me.maritalChecked],
     ["의료·법률", false, { checked: false, level: "고졸" }, true]
   );
+});
+
+const FOUND: Record<Fact, Found> = {
+  education: { fact: "education", level: "대졸" },
+  job: { fact: "job", jobGroup: "개발·데이터", title: " 앱 개발자 " },
+  marital: { fact: "marital", married: false },
+};
+/** One newcomer with an open document for each fact, and the operator. */
+async function queue() {
+  const a = app();
+  const token = await newcomer(a);
+  const { id } = await a.me(token);
+  await facts(a, token, "개발·데이터", "대졸");
+  for (const [fact, sample] of [
+    ["marital", "family-single"],
+    ["job", "job-data"],
+    ["education", "education-university"],
+  ] as const) {
+    a.clock.now += MINUTE;
+    await scan(a, token, fact, sample);
+  }
+  const cookie = await a.operator(PASSWORD);
+  const admin = <T = AdminCheck[] & Refusal>(method: string, path: string, body?: unknown) =>
+    a.call<T>(method, `/admin/checks${path}`, null, body, { cookie });
+  const idOfFact = async (fact: Fact) =>
+    factOf(await checksOf(a, token), fact).submissionId ?? assert.fail(fact);
+  const approve = async (fact: Fact, found: unknown = FOUND[fact], submission?: string) =>
+    admin("POST", `/${submission ?? (await idOfFact(fact))}/approve`, { found });
+  const reject = async (fact: Fact, reason: string, found: unknown = null, submission?: string) =>
+    admin("POST", `/${submission ?? (await idOfFact(fact))}/reject`, { found, reason });
+  return { a, admin, approve, id, idOfFact, reject, token };
+}
+
+test("the operator sees the open documents, and nothing that names the member", async () => {
+  const q = await queue();
+  const list = await q.admin("GET", "");
+  assert.deepEqual(
+    list.data.map((c) => [c.fact, c.value, c.sentAt, c.rejections, c.lastReason]),
+    [
+      ["marital", null, START + MINUTE, 0, null],
+      ["job", "개발·데이터", START + 2 * MINUTE, 0, null],
+      ["education", "대졸", START + 3 * MINUTE, 0, null],
+    ]
+  );
+  const me = await q.a.me(q.token);
+  const phone = q.a.db.prepare("SELECT phone FROM users WHERE id = ?").get(me.id)?.phone;
+  for (const secret of [me.name, me.id, String(phone)])
+    assert.ok(!JSON.stringify(list.data).includes(secret));
+  const cookie = await q.a.operator(PASSWORD);
+  const file = await handle(
+    new Request(`http://test/api/admin/checks/${await q.idOfFact("marital")}/file`, {
+      headers: { cookie },
+    }),
+    q.a.db,
+    () => q.a.clock.now
+  );
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), FILE("family-single"));
+});
+
+test("an approval gives the mark and deletes the document", async () => {
+  const q = await queue();
+  for (const fact of ["marital", "job", "education"] as const) {
+    const submission = await q.idOfFact(fact);
+    const answer = await q.approve(fact);
+    assert.equal(answer.status, 200, JSON.stringify(answer.data));
+    assert.ok(!answer.data.some((c) => c.id === submission));
+    const mine = factOf(await checksOf(q.a, q.token), fact);
+    assert.deepEqual([mine.state, mine.checkedAt], ["checked", q.a.clock.now]);
+    assert.equal((await openFile(q.a, q.token, submission)).status, 404);
+    assert.equal((await q.admin("GET", `/${submission}/file`)).status, 404);
+  }
+  assert.equal((await checksOf(q.a, q.token)).jobTitle, "앱 개발자");
+  assert.ok(stored(q.a).every(([, , result, copy]) => result === "approved" && copy === 0));
+  assert.equal(
+    (await q.a.me(q.token)).notifications.filter((n) => n.text.includes("인증을 마쳤어요")).length,
+    3
+  );
+  const date = await q.a.onDay(q.token, 14);
+  assert.equal((await q.a.buy(q.token, date.id)).status, 200);
+});
+
+test("the server refuses an approval that the document does not prove", async () => {
+  const q = await queue();
+  const before = stored(q.a);
+  for (const [fact, found] of [
+    ["marital", { fact: "marital", married: true }],
+    ["job", { ...FOUND.job, jobGroup: "교육·연구" }],
+    ["job", { ...FOUND.job, title: " " }],
+    ["education", { fact: "education", level: "고졸" }],
+  ] as const)
+    assert.deepEqual(code(await q.approve(fact, found)), [409, "notProved"]);
+  for (const found of [FOUND.job, null, { fact: "marital" }, { fact: "marital", married: "no" }])
+    assert.deepEqual(code(await q.approve("marital", found)), [400, "badRequest"]);
+  assert.deepEqual(stored(q.a), before);
+});
+
+test("each rejection gives its reason, and a new document can follow", async () => {
+  for (const [fact, reason, found] of [
+    ["marital", "married", { fact: "marital", married: true }],
+    ["marital", "wrongType", null],
+    ["job", "mismatch", { ...FOUND.job, jobGroup: "교육·연구" }],
+    ["education", "unreadable", null],
+  ] as const) {
+    const q = await queue();
+    assert.equal((await q.reject(fact, reason, found)).status, 200);
+    const mine = factOf(await checksOf(q.a, q.token), fact);
+    assert.deepEqual([mine.state, mine.reason, mine.submissionId], ["rejected", reason, null]);
+    assert.equal(stored(q.a).filter((s) => s[2] === "rejected" && s[3] === 0).length, 1);
+    assert.ok((await q.a.me(q.token)).notifications.some((n) => n.text.includes("다시 제출")));
+    await scan(q.a, q.token, fact, "blurred");
+    const again = (await q.admin("GET", "")).data.find((c) => c.fact === fact);
+    assert.deepEqual([again?.rejections, again?.lastReason], [1, reason]);
+  }
+});
+
+test("a married person stays out until a new document is approved", async () => {
+  const q = await queue();
+  await q.reject("marital", "married", { fact: "marital", married: true });
+  const date = await q.a.onDay(q.token, 14);
+  assert.deepEqual(code(await q.a.buy(q.token, date.id)), [409, "checkRequired"]);
+  await scan(q.a, q.token, "marital", "family-single");
+  await q.approve("marital");
+  assert.equal((await q.a.buy(q.token, date.id)).status, 200);
+});
+
+test("a reason must fit what the operator read", async () => {
+  const q = await queue();
+  const married = { fact: "marital", married: true };
+  for (const [fact, reason, found] of [
+    ["marital", "married", null],
+    ["marital", "married", FOUND.marital],
+    ["marital", "mismatch", married],
+    ["job", "married", null],
+    ["job", "other", null],
+  ] as const)
+    assert.deepEqual(code(await q.reject(fact, reason, found)), [400, "badRequest"]);
+});
+
+test("a count of rejections belongs to one value", async () => {
+  const q = await queue();
+  await q.reject("job", "wrongType");
+  await facts(q.a, q.token, "교육·연구", "대졸");
+  await scan(q.a, q.token, "job", "job-teaching");
+  const job = (await q.admin("GET", "")).data.find((c) => c.fact === "job");
+  assert.deepEqual([job?.value, job?.rejections, job?.lastReason], ["교육·연구", 0, null]);
+});
+
+test("a decision needs an open submission", async () => {
+  const q = await queue();
+  const [marital, job, education] = [
+    await q.idOfFact("marital"),
+    await q.idOfFact("job"),
+    await q.idOfFact("education"),
+  ];
+  await q.approve("marital");
+  await facts(q.a, q.token, "교육·연구", "대졸");
+  await q.a.call("DELETE", `/checks/submissions/${education}`, q.token);
+  for (const [fact, id] of [
+    ["marital", marital],
+    ["job", job],
+    ["education", education],
+  ] as const) {
+    assert.deepEqual(code(await q.approve(fact, FOUND[fact], id)), [409, "decided"]);
+    assert.deepEqual(code(await q.reject(fact, "unreadable", null, id)), [409, "decided"]);
+  }
+  assert.equal(factOf(await checksOf(q.a, q.token), "marital").state, "checked");
+  assert.equal(factOf(await checksOf(q.a, q.token), "job").state, "entered");
+
+  await scan(q.a, q.token, "education", "education-university");
+  const last = await q.idOfFact("education");
+  q.a.clock.now += CHECK_REVIEW_MS;
+  const cookie = await q.a.operator(PASSWORD);
+  const late = await q.a.call<Refusal>(
+    "POST",
+    `/admin/checks/${last}/approve`,
+    null,
+    { found: FOUND.education },
+    { cookie }
+  );
+  assert.deepEqual(code(late), [409, "decided"]);
+});
+
+test("only the operator reaches the review", async () => {
+  const q = await queue();
+  const id = await q.idOfFact("marital");
+  const paths = [
+    ["GET", "/admin/checks"],
+    ["GET", `/admin/checks/${id}/file`],
+    ["POST", `/admin/checks/${id}/approve`],
+    ["POST", `/admin/checks/${id}/reject`],
+  ] as const;
+  const body = { found: FOUND.marital, reason: "unreadable" };
+  for (const [method, path] of paths)
+    for (const token of [null, q.token])
+      assert.equal((await q.a.call(method, path, token, body)).status, 401, path);
+  delete process.env.ADMIN_PASSWORD;
+  try {
+    for (const [method, path] of paths)
+      assert.equal((await q.a.call(method, path, q.token, body)).status, 404, path);
+  } finally {
+    process.env.ADMIN_PASSWORD = PASSWORD;
+  }
+  assert.equal(factOf(await checksOf(q.a, q.token), "marital").state, "review");
 });

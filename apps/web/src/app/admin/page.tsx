@@ -10,6 +10,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminLogin, AdminLogout } from "@/components/AdminLogin";
+import { listSubmissions } from "@/server/checks";
 import { listAtRisk } from "@/server/offers";
 import { adminContext } from "@/server/session";
 import { listVenues } from "@/server/venue";
@@ -44,6 +45,7 @@ export default async function Page() {
   if (!signedIn) return <AdminLogin />;
   const schedules = listAtRisk(db, now);
   const venues = listVenues(db, now);
+  const checks = listSubmissions(db, now).length;
   return (
     <>
       <h1>운영</h1>
@@ -62,6 +64,13 @@ export default async function Page() {
           </Link>
         </p>
       ))}
+      <h2>서류 심사</h2>
+      <p className="box">
+        {checks === 0 ? "확인할 서류가 없어요." : `확인할 서류가 ${checks}건 있어요.`}{" "}
+        <Link className="button light" href="/admin/checks">
+          서류 심사 열기
+        </Link>
+      </p>
       <h2>인원이 부족한 모임</h2>
       <p className="muted">
         3~5일 뒤에 열리는 모임 중 남녀 어느 한쪽이 {MIN_PER_GENDER}명보다 적은 모임이에요. 할인을

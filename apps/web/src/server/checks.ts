@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ApiError,
+  approvalError,
   CHECK_REVIEW_MS,
   checkState,
   EDUCATIONS,
@@ -11,12 +12,15 @@ import {
   JOB_GROUPS,
   meetupEnd,
   NOT_A_SAMPLE,
+  REJECT_TEXTS,
   sampleOfCode,
   samplePath,
   SAMPLES,
   submissionEnd,
+  type AdminCheck,
   type Education,
   type Fact,
+  type Found,
   type MyChecks,
   type RejectReason,
   type ShownFacts,
@@ -281,5 +285,96 @@ export function endSubmissions(db: Db, now: number): void {
         at
       );
     }
+  });
+}
+
+// --- Review ---------------------------------------------------------------
+
+export function listSubmissions(db: Db, now: number): AdminCheck[] {
+  return all<AdminCheck>(
+    db,
+    `SELECT s.id, s.fact, s.value, s.sent_at AS sentAt,
+      (SELECT count(*) FROM submissions r WHERE r.user_id = s.user_id AND r.fact = s.fact
+        AND r.value IS s.value AND r.result = 'rejected') AS rejections,
+      (SELECT r.reason FROM submissions r WHERE r.user_id = s.user_id AND r.fact = s.fact
+        AND r.value IS s.value AND r.result = 'rejected' ORDER BY r.rowid DESC LIMIT 1) AS lastReason
+    FROM submissions s WHERE s.result IS NULL AND s.sent_at > ? ORDER BY s.sent_at, s.rowid`,
+    now - CHECK_REVIEW_MS
+  );
+}
+
+const badFound = () => new ApiError(400, "badRequest", "서류에서 확인한 내용을 입력해 주세요.");
+
+/** An old page of the operator can name a submission that is not open any more. */
+function openSubmission(db: Db, id: string, found: Found | null, now: number) {
+  endSubmissions(db, now);
+  const row = one<{ fact: Fact; userId: string; value: string | null }>(
+    db,
+    "SELECT fact, value, user_id AS userId FROM submissions WHERE id = ? AND result IS NULL",
+    id
+  );
+  if (!row)
+    throw new ApiError(
+      409,
+      "decided",
+      "이미 처리되었거나 회원이 취소한 서류예요. 목록을 확인해 주세요."
+    );
+  if (found && found.fact !== row.fact) throw badFound();
+  return row;
+}
+
+export function approve(db: Db, id: string, found: Found, clock: () => number): AdminCheck[] {
+  return transaction(db, () => {
+    const now = clock();
+    const { fact, userId, value } = openSubmission(db, id, found, now);
+    const problem = approvalError(value, found);
+    if (problem) throw new ApiError(409, "notProved", problem);
+    run(
+      db,
+      "UPDATE submissions SET result = 'approved', copy = NULL, decided_at = ? WHERE id = ?",
+      now,
+      id
+    );
+    if (found.fact === "job")
+      run(
+        db,
+        "UPDATE users SET job_checked_at = ?, job_title = ? WHERE id = ?",
+        now,
+        found.title.trim(),
+        userId
+      );
+    else run(db, `UPDATE users SET ${found.fact}_checked_at = ? WHERE id = ?`, now, userId);
+    notify(db, userId, `${FACT_NAMES[fact]} 인증을 마쳤어요. 제출한 서류는 지웠어요.`, null, now);
+    return listSubmissions(db, now);
+  });
+}
+
+export function reject(
+  db: Db,
+  id: string,
+  reason: RejectReason,
+  found: Found | null,
+  clock: () => number
+): AdminCheck[] {
+  return transaction(db, () => {
+    const now = clock();
+    const { fact, userId } = openSubmission(db, id, found, now);
+    const married = found?.fact === "marital" && found.married;
+    if (married !== (reason === "married")) throw badFound();
+    run(
+      db,
+      "UPDATE submissions SET result = 'rejected', reason = ?, copy = NULL, decided_at = ? WHERE id = ?",
+      reason,
+      now,
+      id
+    );
+    notify(
+      db,
+      userId,
+      `${FACT_NAMES[fact]} 인증이 반려됐어요. ${REJECT_TEXTS[reason]} 서류는 지웠고, 앱에서 다시 제출할 수 있어요.`,
+      null,
+      now
+    );
+    return listSubmissions(db, now);
   });
 }

@@ -70,7 +70,8 @@ function Checks() {
           busy={busy}
           checks={data}
           item={item}
-          key={item.fact}
+          // A file that was chosen for an old value must not be sent for a new one.
+          key={`${item.fact} ${valueOf(data, item.fact)}`}
           onBusy={setBusy}
           onChange={change}
           onEdit={() => setEditing(true)}
@@ -78,8 +79,10 @@ function Checks() {
         />
       ))}
       <Editor
+        busy={busy}
         checks={data}
         key={`${data.jobGroup}${data.education}${editing}`}
+        onBusy={setBusy}
         onChange={(next) => {
           change(next);
           setEditing(false);
@@ -90,6 +93,9 @@ function Checks() {
     </Screen>
   );
 }
+
+const valueOf = (checks: MyChecks, fact: Fact) =>
+  ({ education: checks.education, job: checks.jobGroup, marital: NOT_MARRIED })[fact];
 
 const INTRO: Record<Fact, string> = {
   education: "선택 인증이에요. 학교 이름은 공개하지 않아요.",
@@ -158,8 +164,7 @@ function FactBox({
     setError(null);
   }, [submissionId]);
 
-  const value =
-    fact === "job" ? checks.jobGroup : fact === "education" ? checks.education : NOT_MARRIED;
+  const value = valueOf(checks, fact);
   const canSubmit = state === "entered" || state === "rejected" || state === "ended";
   const open = canSubmit || (fact === "marital" && state === "empty");
 
@@ -307,19 +312,22 @@ function FactBox({
 }
 
 function Editor({
+  busy,
   checks,
+  onBusy,
   onChange,
   onClose,
   open,
 }: {
+  busy: boolean;
   checks: MyChecks;
+  onBusy: (busy: boolean) => void;
   onChange: (next: MyChecks) => void;
   onClose: () => void;
   open: boolean;
 }) {
   const [jobGroup, setJobGroup] = useState(checks.jobGroup);
   const [education, setEducation] = useState<Education | null>(checks.education);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const loses = (fact: Fact, changed: boolean) =>
     changed &&
@@ -332,7 +340,7 @@ function Editor({
   ].filter(Boolean);
 
   async function save() {
-    setBusy(true);
+    onBusy(true);
     setError(null);
     try {
       onChange(
@@ -343,12 +351,13 @@ function Editor({
       );
     } catch (e) {
       setError(errorMessage(e));
-      setBusy(false);
+    } finally {
+      onBusy(false);
     }
   }
 
   return (
-    <Sheet onClose={onClose} open={open} title="내용 바꾸기">
+    <Sheet onClose={() => !busy && onClose()} open={open} title="내용 바꾸기">
       <T tone="strong">직군</T>
       <View style={styles.wrap}>
         {JOB_GROUPS.map((j) => (

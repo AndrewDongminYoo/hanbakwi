@@ -2,6 +2,7 @@ import {
   cupidLeft,
   formatDateTime,
   GENDER_NAMES,
+  jobLabel,
   oppositeGender,
   type CupidAnswer,
   type CupidPerson,
@@ -88,7 +89,7 @@ function Heading({ other, person: p }: { other: string; person: CupidPerson }) {
     <View>
       <T tone="muted">{p.title}</T>
       <T tone="strong">
-        {other} {p.number}번 · {p.birthBand} · {p.jobGroup}
+        {other} {p.number}번 · {p.birthBand} · {jobLabel(p)}
       </T>
       <T tone="muted">{formatDateTime(p.metAt)}에 만났어요</T>
     </View>
@@ -178,6 +179,7 @@ function Received({
               card={{
                 ...c.profile,
                 birthBand: c.person.birthBand,
+                jobChecked: c.person.jobChecked,
                 jobGroup: c.person.jobGroup,
               }}
             />

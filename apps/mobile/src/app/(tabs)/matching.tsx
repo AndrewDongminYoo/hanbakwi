@@ -1,6 +1,7 @@
 import {
   cupidLeft,
   formatDateTime,
+  jobLabel,
   MAX_PICKS,
   openCupids,
   PICK_WINDOW,
@@ -236,7 +237,7 @@ function Picks({
           >
             <T tone="strong">{p.seat}번</T>
             <T style={{ flex: 1 }} tone="muted">
-              {p.birthBand} · {p.jobGroup}
+              {p.birthBand} · {jobLabel(p)}
             </T>
             {on && <T tone="accent">골랐어요</T>}
           </Pressable>

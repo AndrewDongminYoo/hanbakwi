@@ -111,8 +111,8 @@ const list = DRAFTS.map((d) => {
     { stdio: "ignore", timeout: 30_000 }
   );
   const bytes = readFileSync(png);
-  const hash = (name: string) => createHash(name).update(bytes).digest("hex");
-  return { id: d.id, md5: hash("md5"), sha256: hash("sha256"), title: d.title };
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  return { id: d.id, sha256, title: d.title };
 });
 rmSync(work, { force: true, recursive: true });
 
@@ -123,8 +123,6 @@ writeFileSync(
 /** A document of a fictional person. Nothing else can be submitted. */
 export interface Sample {
   id: string;
-  /** For the phone, which calculates it for a file. The server compares \`sha256\`. */
-  md5: string;
   sha256: string;
   title: string;
 }

@@ -83,6 +83,6 @@ test("only the code of a sample is a sample", () => {
 
 test("the samples cover every value and have different files", () => {
   assert.equal(SAMPLES.length, JOB_GROUPS.length + EDUCATIONS.length + 3);
-  for (const key of ["id", "md5", "sha256"] as const)
+  for (const key of ["id", "sha256"] as const)
     assert.equal(new Set(SAMPLES.map((s) => s[key])).size, SAMPLES.length, key);
 });

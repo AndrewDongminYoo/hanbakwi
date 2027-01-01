@@ -3,6 +3,7 @@ import {
   bestCoupon,
   CONSENTS,
   couponLabel,
+  factNames,
   formatDateTime,
   formatWon,
   usableCoupons,
@@ -93,6 +94,17 @@ function Form() {
           loading={false}
           onRetry={reload}
         />
+      </Screen>
+    );
+
+  if (schedule.missingChecks.length > 0)
+    return (
+      <Screen footer={<Button label="인증하러 가기" onPress={() => router.push("/checks")} />}>
+        <T tone="h2">{factNames(schedule.missingChecks)} 인증이 필요해요</T>
+        <T>
+          {data.meetup.title} 모임은 인증을 마쳐야 신청할 수 있어요. 제출한 서류는 운영자가 확인하면
+          바로 지워요.
+        </T>
       </Screen>
     );
 

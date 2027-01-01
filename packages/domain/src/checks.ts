@@ -34,6 +34,10 @@ export const NOT_A_SAMPLE = "견본 파일만 낼 수 있어요. 실제 서류�
 
 export const checkMark = (checked: boolean) => (checked ? CHECKED : SELF_ENTERED);
 
+/** The job group of a person with its mark, in one line. */
+export const jobLabel = (p: { jobChecked: boolean; jobGroup: string }) =>
+  `${p.jobGroup} (${checkMark(p.jobChecked)})`;
+
 export type CheckState = "checked" | "empty" | "ended" | "entered" | "rejected" | "review";
 export type SubmissionResult = "approved" | "ended" | "rejected" | "withdrawn";
 export interface Submission {

@@ -4,6 +4,7 @@ import {
   formatTime,
   IMPRESSION_GROUPS,
   IMPRESSIONS,
+  jobLabel,
   type ImpressionGroup,
   type DayAnswer,
   type CupidAction,
@@ -103,7 +104,7 @@ function PersonRow({
     id,
     phrases: IMPRESSIONS.filter((i) => i.group === id && p.impressions.includes(i.id)),
   })).filter((g) => g.phrases.length > 0);
-  const name = `${otherGender(day)} ${p.number}번 · ${p.birthBand} · ${p.jobGroup}`;
+  const name = `${otherGender(day)} ${p.number}번 · ${p.birthBand} · ${jobLabel(p)}`;
   return (
     <View style={{ gap: 8 }}>
       <Pressable

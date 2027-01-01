@@ -490,7 +490,7 @@ export async function handle(
       let file: Uint8Array = new Uint8Array();
       if (pattern === FILE_ROUTE) {
         // Browsers cannot send this type across sites without a CORS check.
-        if (request.headers.get("content-type") !== "application/octet-stream")
+        if (!request.headers.get("content-type")?.startsWith("application/octet-stream"))
           throw new ApiError(415, "contentType", "요청 형식을 확인해 주세요.");
         // A visitor must not make the server read a file.
         if (!userByToken(db, readToken(request), clock()))

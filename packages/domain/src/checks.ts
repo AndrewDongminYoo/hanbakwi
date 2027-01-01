@@ -32,6 +32,9 @@ export const NOT_MARRIED = "혼인 상태 아님";
 export const MARITAL_UNKNOWN = "혼인 여부 미확인";
 export const NOT_A_SAMPLE = "견본 파일만 낼 수 있어요. 실제 서류는 올리지 마세요.";
 
+/** Stands near the marks of other people. */
+export const DEMO_CHECK_NOTE = "데모라서 인증은 견본 서류로만 확인했어요.";
+
 export const checkMark = (checked: boolean) => (checked ? CHECKED : SELF_ENTERED);
 
 /** The job group of a person with its mark, in one line. */

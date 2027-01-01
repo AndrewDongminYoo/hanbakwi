@@ -167,21 +167,25 @@ function changeValue(
       run(db, "DELETE FROM waitlist WHERE user_id = ? AND schedule_id = ?", user.id, w.id);
 }
 
+/** Changes only what the request names, because an old screen can show an old value. */
 export function saveFacts(
   db: Db,
   user: User,
-  input: { education: string | null; jobGroup: string },
+  input: { education?: string | null; jobGroup?: string },
   clock: () => number
 ): MyChecks {
-  if (!JOB_GROUPS.some((j) => j === input.jobGroup))
+  const { education, jobGroup } = input;
+  if (jobGroup !== undefined && !JOB_GROUPS.some((j) => j === jobGroup))
     throw new ApiError(400, "jobGroup", "직군을 골라 주세요.");
-  if (input.education !== null && !EDUCATIONS.some((e) => e === input.education))
+  if (typeof education === "string" && !EDUCATIONS.some((e) => e === education))
     throw new ApiError(400, "education", "학력을 골라 주세요.");
   return transaction(db, () => {
     const now = clock();
     const row = loadFacts(db, user.id);
-    if (row.jobGroup !== input.jobGroup) changeValue(db, user, "job", input.jobGroup, now);
-    if (row.education !== input.education) changeValue(db, user, "education", input.education, now);
+    if (jobGroup !== undefined && row.jobGroup !== jobGroup)
+      changeValue(db, user, "job", jobGroup, now);
+    if (education !== undefined && row.education !== education)
+      changeValue(db, user, "education", education, now);
     return myChecks(db, user, now);
   });
 }

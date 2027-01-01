@@ -8,6 +8,7 @@ import {
   checkMark,
   CONSENTS,
   couponLabel,
+  DEMO_CHECK_NOTE,
   factNames,
   formatDateTime,
   formatWon,
@@ -216,7 +217,7 @@ function RosterSheet({ onClose, schedule }: { onClose: () => void; schedule: Sch
           </div>
           <p className="hint">
             연령대와 직군만 공개해요. 명단은 {formatDateTime(roster.updatedAt)}에 갱신해서 지금 신청
-            현황과 다를 수 있어요. 직군과 인증 여부는 지금 상태예요.
+            현황과 다를 수 있어요. 직군과 인증 여부는 지금 상태예요. {DEMO_CHECK_NOTE}
           </p>
         </>
       )}

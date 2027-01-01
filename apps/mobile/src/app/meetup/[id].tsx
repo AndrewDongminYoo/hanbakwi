@@ -3,6 +3,7 @@ import {
   BLOCK_MESSAGES,
   checkMark,
   CONSENTS,
+  DEMO_CHECK_NOTE,
   factNames,
   formatDateTime,
   formatWon,
@@ -243,7 +244,7 @@ export default function Meetup() {
             </View>
             <T tone="muted">
               연령대와 직군만 공개해요. 명단은 {formatDateTime(roster.updatedAt)}에 갱신해서 지금
-              신청 현황과 다를 수 있어요. 직군과 인증 여부는 지금 상태예요.
+              신청 현황과 다를 수 있어요. 직군과 인증 여부는 지금 상태예요. {DEMO_CHECK_NOTE}
             </T>
           </>
         )}

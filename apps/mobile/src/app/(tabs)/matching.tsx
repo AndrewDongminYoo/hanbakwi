@@ -1,5 +1,6 @@
 import {
   cupidLeft,
+  DEMO_CHECK_NOTE,
   formatDateTime,
   jobLabel,
   MAX_PICKS,
@@ -214,6 +215,7 @@ function Picks({
         </T>
       )}
       {!canPick && !s.submitted && <T tone="muted">선택 기간이 끝났어요.</T>}
+      {s.people.length > 0 && <T tone="muted">{DEMO_CHECK_NOTE}</T>}
       {s.people.map((p) => {
         const on = canPick ? chosen.includes(p.id) : p.picked;
         return (

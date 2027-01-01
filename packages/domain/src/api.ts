@@ -573,7 +573,8 @@ export function createClient({ baseUrl, getToken, onSignedOut }: ClientOptions) 
     registerInvite: (code: string) => call<Ok>("POST", "/invite", { code }),
     reviews: () => call<Review[]>("GET", "/reviews"),
     roster: (scheduleId: string) => call<Roster>("GET", `/schedules/${scheduleId}/roster`),
-    saveFacts: (input: { education: Education | null; jobGroup: string }) =>
+    /** Only the named values change. */
+    saveFacts: (input: { education?: Education | null; jobGroup?: string }) =>
       call<MyChecks>("POST", "/facts", input),
     saveProfile: (input: Profile) => call<Profile>("POST", "/profile", input),
     /** `lastId` is the newest notification that the member saw. */

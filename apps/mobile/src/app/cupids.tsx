@@ -1,5 +1,6 @@
 import {
   cupidLeft,
+  DEMO_CHECK_NOTE,
   formatDateTime,
   GENDER_NAMES,
   jobLabel,
@@ -72,6 +73,7 @@ function List({ other }: { other: string }) {
       {sent.map((c) => (
         <Sent answer={answer} cupid={c} key={c.id} other={other} />
       ))}
+      {received.length + sent.length > 0 && <T tone="muted">{DEMO_CHECK_NOTE}</T>}
     </Screen>
   );
 }

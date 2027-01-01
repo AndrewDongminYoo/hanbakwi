@@ -393,9 +393,25 @@ test("a changed value loses the mark, and the old value does not bring it back",
   for (const body of [
     { education: "박사", jobGroup: "개발·데이터" },
     { education: null, jobGroup: "없는 직군" },
-    { education: null },
+    { jobGroup: null },
   ])
     assert.equal((await a.call("POST", "/facts", token, body)).status, 400);
+});
+
+test("a change of one fact leaves the other one as it is", async () => {
+  const a = app();
+  const token = await a.join(1);
+  const { id } = await a.me(token);
+  await facts(a, token, "교육·연구");
+  mark(a, id, "job");
+  // An old screen of another phone still shows the first job group.
+  const answer = await a.call<Checks>("POST", "/facts", token, { education: "고졸" });
+  assert.deepEqual(
+    [answer.data.jobGroup, factOf(answer.data, "job").state, answer.data.education],
+    ["교육·연구", "checked", "고졸"]
+  );
+  const next = await a.call<Checks>("POST", "/facts", token, { jobGroup: "금융·회계" });
+  assert.deepEqual([next.data.jobGroup, next.data.education], ["금융·회계", "고졸"]);
 });
 
 test("a changed value closes its submission, and an old rejection stays hidden", async () => {

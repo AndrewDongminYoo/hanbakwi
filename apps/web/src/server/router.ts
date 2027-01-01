@@ -374,16 +374,20 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   [
     "POST",
     /^\/facts$/,
-    (c) =>
-      saveFacts(
+    (c) => {
+      const { education, jobGroup } = c.body;
+      return saveFacts(
         c.db,
         member(c),
         {
-          education: c.body.education === null ? null : text(c.body.education),
-          jobGroup: text(c.body.jobGroup),
+          ...(education !== undefined && {
+            education: education === null ? null : text(education),
+          }),
+          ...(jobGroup !== undefined && { jobGroup: text(jobGroup) }),
         },
         c.clock
-      ),
+      );
+    },
   ],
   ["POST", /^\/invite$/, (c) => (service.registerInvite(c.db, member(c), text(c.body.code)), done)],
   [

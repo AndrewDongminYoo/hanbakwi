@@ -41,6 +41,8 @@ function Checks() {
   const { refresh } = useSession();
   const { data, error, onRefresh, refreshing, reload, replace } = useLoad(api.checks);
   const [editing, setEditing] = useState(false);
+  /** One change at a time, because each answer replaces the state of all facts. */
+  const [busy, setBusy] = useState(false);
   if (!data)
     return (
       <Screen>
@@ -65,9 +67,11 @@ function Checks() {
       {error && <T tone="warn">{error}</T>}
       {data.facts.map((item) => (
         <FactBox
+          busy={busy}
           checks={data}
           item={item}
           key={item.fact}
+          onBusy={setBusy}
           onChange={change}
           onEdit={() => setEditing(true)}
           onStale={reload}
@@ -113,14 +117,18 @@ function stateText(item: Item): string {
 }
 
 function FactBox({
+  busy,
   checks,
   item,
+  onBusy,
   onChange,
   onEdit,
   onStale,
 }: {
+  busy: boolean;
   checks: MyChecks;
   item: Item;
+  onBusy: (busy: boolean) => void;
   onChange: (next: MyChecks) => void;
   onEdit: () => void;
   onStale: () => void;
@@ -130,7 +138,6 @@ function FactBox({
   const [viewing, setViewing] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Kept after a failed upload, so that the member does not choose the file again. */
   const [failed, setFailed] = useState<Chosen | null>(null);
@@ -148,7 +155,7 @@ function FactBox({
   const open = canSubmit || (fact === "marital" && state === "empty");
 
   async function act(run: () => Promise<void>) {
-    setBusy(true);
+    onBusy(true);
     setError(null);
     try {
       await run();
@@ -157,7 +164,7 @@ function FactBox({
       // The operator can decide at any time, so the shown state can be old.
       onStale();
     } finally {
-      setBusy(false);
+      onBusy(false);
       setProgress(null);
     }
   }
@@ -319,7 +326,12 @@ function Editor({
     setBusy(true);
     setError(null);
     try {
-      onChange(await api.saveFacts({ education, jobGroup }));
+      onChange(
+        await api.saveFacts({
+          ...(educationChanged && { education }),
+          ...(jobChanged && { jobGroup }),
+        })
+      );
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);

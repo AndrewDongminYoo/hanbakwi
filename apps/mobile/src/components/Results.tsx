@@ -1,5 +1,6 @@
 import {
   contactsLeft,
+  DEMO_CHECK_NOTE,
   formatDateTime,
   formatTime,
   IMPRESSION_GROUPS,
@@ -80,6 +81,7 @@ export function Results({
           )
         );
       })}
+      <T tone="muted">{DEMO_CHECK_NOTE}</T>
     </>
   );
 }

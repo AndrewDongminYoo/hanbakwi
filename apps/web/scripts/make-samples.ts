@@ -53,17 +53,18 @@ const family = (id: string, spouse: string, name: string, title: string): Draft 
   title: `가족관계증명서 · ${title}`,
 });
 
+/** A new content needs a new ID, because an old print still has the QR code of the old one. */
 const DRAFTS: Draft[] = [
   family("single", "기록 없음", "견본 하나", "배우자 없음"),
   family("married", "견본 배우자", "견본 둘", "배우자 있음"),
   job("data", "IT·데이터", "앱 개발자", "가상소프트", "견본 셋"),
   job("teaching", "교육", "초등학교 교사", "가상초등학교", "견본 넷"),
-  job("finance", "금융·보험", "은행원", "가상은행", "견본 다섯"),
+  job("bank", "금융·보험", "은행원", "가상은행", "견본 다섯"),
   job("marketing", "기획·마케팅", "마케터", "가상기획", "견본 여섯"),
   job("design", "디자인·콘텐츠", "그래픽 디자이너", "가상디자인", "견본 일곱"),
   job("medical", "의료·보건", "간호사", "가상병원", "견본 여덟"),
   job("engineering", "엔지니어·제조·건설", "기계 설계 기사", "가상정밀", "견본 아홉"),
-  job("public", "공무원·공공기관", "구청 주무관", "가상구청", "견본 열"),
+  job("civil", "공무원·공공기관", "구청 주무관", "가상구청", "견본 열"),
   job("legal", "법률·세무·회계", "변호사", "가상법무법인", "견본 열여섯"),
   job("research", "연구", "연구원", "가상연구소", "견본 열일곱"),
   job("office", "경영·사무", "인사 담당자", "가상상사", "견본 열여덟"),

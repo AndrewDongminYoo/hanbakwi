@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   DAY,
+  GENDERS,
   JOB_GROUPS,
   kstDayNumber,
   type Gender,
@@ -43,8 +44,8 @@ async function member(a: App, n: number, gender: Gender, group: string, checked:
 const change = (a: App, token: string, jobGroup: string) =>
   a.call<Refusal>("POST", "/facts", token, { jobGroup });
 
-/** What a man gets for each kind of job, by who has a condition. */
-type Limits = readonly [male: Groups, female: Groups];
+/** What a member gets for each kind of job. The first condition is for the own gender. */
+type Limits = readonly [Groups, Groups];
 const CASES: Array<{ limits: Limits; results: Array<string | null> }> = [
   { limits: [DOCTORS, null], results: [null, "checkRequired", "jobGroup", "jobGroup"] },
   { limits: [null, DOCTORS], results: [null, null, null, null] },
@@ -58,33 +59,37 @@ const KINDS = [
 ] as const;
 
 test("a condition decides about an application, the waitlist and a check-in", async () => {
-  for (const { limits, results } of CASES)
-    for (const [i, [group, checked]] of KINDS.entries()) {
-      const a = app();
-      const { id, token } = await member(a, 1, "male", group, checked);
-      const expected = results[i] ?? null;
-      const where = `${JSON.stringify(limits)} ${group} ${checked}`;
-      const date = await a.onDay(token, 14);
-      limit(a, date.id, ...limits);
-      const view = await a.onDay(token, 14);
-      assert.equal(view.block, expected, where);
-      assert.deepEqual(view.missingChecks, expected === "checkRequired" ? ["job"] : [], where);
+  const all = CASES.flatMap((c) =>
+    KINDS.flatMap(([group, checked], i) =>
+      GENDERS.map((gender) => ({ checked, expected: c.results[i] ?? null, gender, group, ...c }))
+    )
+  );
+  for (const { checked, expected, gender, group, limits: own } of all) {
+    const a = app();
+    const { id, token } = await member(a, 1, gender, group, checked);
+    const limits: Limits = gender === "male" ? own : [own[1], own[0]];
+    const where = `${gender} ${JSON.stringify(own)} ${group} ${checked}`;
+    const date = await a.onDay(token, 14);
+    limit(a, date.id, ...limits);
+    const view = await a.onDay(token, 14);
+    assert.equal(view.block, expected, where);
+    assert.deepEqual(view.missingChecks, expected === "checkRequired" ? ["job"] : [], where);
 
-      const day = meetup(a, START);
-      limit(a, day.id, ...limits);
-      day.book(id);
-      const entered = await day.enter(token);
-      assert.deepEqual(code(entered), expected ? [409, expected] : [200, undefined], where);
+    const day = meetup(a, START);
+    limit(a, day.id, ...limits);
+    day.book(id);
+    const entered = await day.enter(token);
+    assert.deepEqual(code(entered), expected ? [409, expected] : [200, undefined], where);
 
-      const full = await a.onDay(token, 13);
-      limit(a, full.id, ...limits);
-      a.db.prepare("UPDATE schedules SET cap_male = 0 WHERE id = ?").run(full.id);
-      const waits = await a.call<Refusal>("PUT", `/waitlist/${full.id}`, token);
-      assert.deepEqual(code(waits), expected ? [409, expected] : [200, undefined], where);
+    const full = await a.onDay(token, 13);
+    limit(a, full.id, ...limits);
+    a.db.prepare("UPDATE schedules SET cap_male = 0, cap_female = 0 WHERE id = ?").run(full.id);
+    const waits = await a.call<Refusal>("PUT", `/waitlist/${full.id}`, token);
+    assert.deepEqual(code(waits), expected ? [409, expected] : [200, undefined], where);
 
-      const bought = await a.buy(token, date.id);
-      assert.deepEqual(code(bought), expected ? [409, expected] : [200, undefined], where);
-    }
+    const bought = await a.buy(token, date.id);
+    assert.deepEqual(code(bought), expected ? [409, expected] : [200, undefined], where);
+  }
 });
 
 test("the refusal names the job groups of the date", async () => {
@@ -104,16 +109,19 @@ test("an offer goes only to people who fit and have the check", () => {
   const row = a.db.prepare("SELECT id FROM schedules WHERE meetup_id = 'm18'").get();
   const id = String(row?.id);
   const draft = () => offerDraft(a.db, id, "male", START).recipients.map((r) => r.id);
-  const [fits, unchecked, other] = draft();
-  assert.ok(fits && unchecked && other);
+  const [fits, unchecked, other, neither] = draft();
+  assert.ok(fits && unchecked && other && neither);
   const everybody = draft();
   limit(a, id, null, DOCTORS);
   assert.deepEqual(draft(), everybody);
   for (const person of everybody) setJob(a, person, OTHER, true);
   setJob(a, fits, FITS, true);
   setJob(a, unchecked, FITS, false);
-  limit(a, id, DOCTORS);
-  assert.deepEqual(draft(), [fits]);
+  setJob(a, neither, OTHER, false);
+  for (const women of [null, DOCTORS]) {
+    limit(a, id, DOCTORS, women);
+    assert.deepEqual(draft(), [fits]);
+  }
 });
 
 test("a paid date keeps the job group only for the gender with the condition", async () => {

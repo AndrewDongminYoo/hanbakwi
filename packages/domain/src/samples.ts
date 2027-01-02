@@ -29,8 +29,8 @@ export const SAMPLES: readonly Sample[] = [
     title: "재직증명서 · 초등학교 교사",
   },
   {
-    id: "job-finance",
-    sha256: "28ec1288fd9a168601fc4a3f2e98140cdfe12f5803fcf9b474099b48284b3656",
+    id: "job-bank",
+    sha256: "c2a20e1774fe0ca5740155221840cf148b491304391be216ff62dcaf4acebb2f",
     title: "재직증명서 · 은행원",
   },
   {
@@ -54,8 +54,8 @@ export const SAMPLES: readonly Sample[] = [
     title: "재직증명서 · 기계 설계 기사",
   },
   {
-    id: "job-public",
-    sha256: "3750e741450ea7f6c3dfa3e1bcbc3a140e88c3d3ac46ae3e133eb93cb2450164",
+    id: "job-civil",
+    sha256: "00b09cba5206840640a8c507f9aefa1ef5674064b709bde2a2e79120d090fc1b",
     title: "재직증명서 · 구청 주무관",
   },
   {

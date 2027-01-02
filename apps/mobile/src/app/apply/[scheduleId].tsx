@@ -107,7 +107,8 @@ function Form() {
         <T tone="warn">{blockText(schedule.block, schedule, me.gender)}</T>
       </Screen>
     );
-  if (schedule.missingChecks.length > 0)
+  // For another reason, such as the age, a document would not help.
+  if (schedule.block === "checkRequired")
     return (
       <Screen footer={<MissingChecks missing={schedule.missingChecks} />}>
         <T tone="h2">{data.meetup.title}</T>

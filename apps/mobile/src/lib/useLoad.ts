@@ -33,6 +33,8 @@ export function useLoad<T>(load: () => Promise<T>) {
   const replace = useCallback((next: SetStateAction<T | null>) => {
     latest.current += 1;
     setData(next);
+    // The error was about an older load, and the server just answered.
+    setError(null);
   }, []);
   return { data, error, onRefresh, refreshing, reload, replace };
 }

@@ -118,6 +118,15 @@ To try it:
 Other members see "인증 완료" for a checked fact and "본인 입력" for the others.
 They never see the company, the school, the exact job, or a rejection.
 
+#### Dates for certain job groups
+
+A date can name the job groups that can take part, separately for men and women, in the columns `jobs_male` and `jobs_female` of `schedules`.
+A gender with a condition also needs the check of the job.
+Two sample meetups have one: "삼성 의료·법률 전문직 모임" only for the men, and "광화문 공무원·교사 모임" for both.
+
+To try the first one, sign up as a man of "의료·보건", get the approval for "가족관계증명서 · 배우자 없음" and "재직증명서 · 간호사", and apply.
+A man of another group sees why an application is not possible, and nobody asks him for a document.
+
 `node scripts/make-samples.ts` in `apps/web` draws the samples again with the installed Chrome.
 This changes their bytes, so commit the files and the list together, and update the app and the server at the same time.
 
@@ -163,25 +172,25 @@ pnpm build
 
 ## Rules
 
-| Rule            | Value                                                                                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Refund          | 100% until 14 days before, 70% for 7 to 13 days, 50% for 5 to 6 days, then 0%. Counted in Korean calendar days.                                                                                               |
-| Coupon, credit  | Restored on a full refund. On a partial refund the same percentage comes back as credit.                                                                                                                      |
-| Change          | Until 4 days before. 90% of the payment becomes credit.                                                                                                                                                       |
-| Early bird      | Ends exactly 4 days before the start.                                                                                                                                                                         |
-| Confirmation    | 20:00 on the day before, with at least 6 people of each gender. Otherwise cancelled with a full refund.                                                                                                       |
-| Same-day cancel | First a warning, then 14 days. Within 4 hours of the start: 14 days, then 30.                                                                                                                                 |
-| No-show, late   | 30 days, then 90. Late: 7, 14 and 21 days from the third time, permanent from the sixth. No cancel after check-in.                                                                                            |
-| Waitlist        | Everybody waiting is told together. The first to pay gets the seat.                                                                                                                                           |
-| Offer           | 5 to 50% of the list price for one meetup, until 20:00 on the day before. The lower of this and the current price applies.                                                                                    |
-| Document check  | Marital status by default for each date, job and education optional. 7 days to review, then the document is deleted. A new value loses its check, and it cannot change while a paid meetup needs it.          |
-| Advertising     | Only with consent, and never from 21:00 to 08:00.                                                                                                                                                             |
-| Attendee list   | Birth-year band, job group and its check only, for members. The people are refreshed daily at 20:00, the job group and its check are current.                                                                 |
-| Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back.                                                                                   |
-| Profile         | App only. The introduction (300 characters) and the ideal type (100) are visible only while connected, not in the results. A Cupid also shows the sender's to the receiver, until the accept or the deadline. |
-| Check-in        | App only, from 30 minutes before the start. The code changes every 30 seconds, and 5 wrong codes block for 5 minutes.                                                                                         |
-| Answer          | App only, until the results open. One choice, up to 3 phrases of each group and a private note for each conversation.                                                                                         |
-| Matching        | App only. Contacts only if mutual. Rounds: results after the exit, contacts for 24 hours. Evening: picks after the end. A Cupid can also open contacts, with its own limit below.                             |
-| Cupid           | App only. 30,000 KRW, until 30 days after the release. 7 days to answer, then contacts for 7 days or the price as credit.                                                                                     |
+| Rule            | Value                                                                                                                                                                                                                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Refund          | 100% until 14 days before, 70% for 7 to 13 days, 50% for 5 to 6 days, then 0%. Counted in Korean calendar days.                                                                                                                                                                                      |
+| Coupon, credit  | Restored on a full refund. On a partial refund the same percentage comes back as credit.                                                                                                                                                                                                             |
+| Change          | Until 4 days before. 90% of the payment becomes credit.                                                                                                                                                                                                                                              |
+| Early bird      | Ends exactly 4 days before the start.                                                                                                                                                                                                                                                                |
+| Confirmation    | 20:00 on the day before, with at least 6 people of each gender. Otherwise cancelled with a full refund.                                                                                                                                                                                              |
+| Same-day cancel | First a warning, then 14 days. Within 4 hours of the start: 14 days, then 30.                                                                                                                                                                                                                        |
+| No-show, late   | 30 days, then 90. Late: 7, 14 and 21 days from the third time, permanent from the sixth. No cancel after check-in.                                                                                                                                                                                   |
+| Waitlist        | Everybody waiting is told together. The first to pay gets the seat.                                                                                                                                                                                                                                  |
+| Offer           | 5 to 50% of the list price for one meetup, until 20:00 on the day before. The lower of this and the current price applies.                                                                                                                                                                           |
+| Document check  | Marital status by default for each date, job and education optional. 7 days to review, then the document is deleted. A new value loses its check, and it cannot change while a paid meetup needs it. A date can also be open only for certain job groups with a check, separately for men and women. |
+| Advertising     | Only with consent, and never from 21:00 to 08:00.                                                                                                                                                                                                                                                    |
+| Attendee list   | Birth-year band, job group and its check only, for members. The people are refreshed daily at 20:00, the job group and its check are current.                                                                                                                                                        |
+| Invite          | The friend gets a 20% coupon at once, the inviter after the friend's first payment. A full refund takes an unused one back.                                                                                                                                                                          |
+| Profile         | App only. The introduction (300 characters) and the ideal type (100) are visible only while connected, not in the results. A Cupid also shows the sender's to the receiver, until the accept or the deadline.                                                                                        |
+| Check-in        | App only, from 30 minutes before the start. The code changes every 30 seconds, and 5 wrong codes block for 5 minutes.                                                                                                                                                                                |
+| Answer          | App only, until the results open. One choice, up to 3 phrases of each group and a private note for each conversation.                                                                                                                                                                                |
+| Matching        | App only. Contacts only if mutual. Rounds: results after the exit, contacts for 24 hours. Evening: picks after the end. A Cupid can also open contacts, with its own limit below.                                                                                                                    |
+| Cupid           | App only. 30,000 KRW, until 30 days after the release. 7 days to answer, then contacts for 7 days or the price as credit.                                                                                                                                                                            |
 
 These values were chosen for the demo: at most 3 picks and a 24-hour pick window for the evening program, 3 wrong typed numbers before only a scan connects, "closing soon" at 3 seats or fewer, and the card price being the lowest price that can still be booked.

@@ -1,6 +1,7 @@
 import {
   ApiError,
   bestCoupon,
+  blockText,
   CONSENTS,
   couponLabel,
   formatDateTime,
@@ -97,6 +98,15 @@ function Form() {
       </Screen>
     );
 
+  // The member can change the job group while this page is open.
+  if (schedule.block === "jobGroup")
+    return (
+      <Screen>
+        <T tone="h2">{data.meetup.title}</T>
+        <T tone="muted">{formatDateTime(schedule.startsAt)}</T>
+        <T tone="warn">{blockText(schedule.block, schedule, me.gender)}</T>
+      </Screen>
+    );
   if (schedule.missingChecks.length > 0)
     return (
       <Screen footer={<MissingChecks missing={schedule.missingChecks} />}>

@@ -1,6 +1,6 @@
 import {
   birthYearsLabel,
-  BLOCK_MESSAGES,
+  blockText,
   checkMark,
   CONSENTS,
   DEMO_CHECK_NOTE,
@@ -8,6 +8,7 @@ import {
   formatWon,
   GENDER_NAMES,
   GENDERS,
+  jobConditionText,
   programName,
   regionLabel,
   requiredChecksText,
@@ -165,16 +166,17 @@ export default function Meetup() {
               <T tone="muted">
                 남 {birthYearsLabel(s.birthYears.male)} · 여 {birthYearsLabel(s.birthYears.female)}
               </T>
-              <T tone="muted">{requiredChecksText(s.requiredChecks)}</T>
+              {jobConditionText(s) && <T tone="strong">{jobConditionText(s)}</T>}
+              <T tone="muted">{requiredChecksText(s, me?.gender ?? null)}</T>
               {s.earlyUntil && <T tone="accent">얼리버드 · {formatDateTime(s.earlyUntil)}까지</T>}
               {seats && (
                 <T style={{ fontSize: 14 }} tone="strong">
                   {seats}
                 </T>
               )}
-              {s.block && s.block !== "soldOut" && (
+              {me && s.block && s.block !== "soldOut" && (
                 <T style={{ fontSize: 14 }} tone="warn">
-                  {BLOCK_MESSAGES[s.block]}
+                  {blockText(s.block, s, me.gender)}
                 </T>
               )}
             </Pressable>

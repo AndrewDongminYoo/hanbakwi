@@ -1,7 +1,8 @@
-import { JOB_GROUPS, type Gender } from "@hanbakwi/domain";
+import type { Gender } from "@hanbakwi/domain";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
+import { JobGroups } from "@/components/JobGroups";
 import { Button, Chip, colors, Screen, styles, T } from "@/components/ui";
 import { api, errorMessage, useSession } from "@/lib/session";
 
@@ -121,11 +122,7 @@ export default function Login() {
             <Chip label="남성" on={gender === "male"} onPress={() => setGender("male")} />
           </View>
           <T tone="strong">직군</T>
-          <View style={styles.wrap}>
-            {JOB_GROUPS.map((j) => (
-              <Chip key={j} label={j} on={jobGroup === j} onPress={() => setJobGroup(j)} />
-            ))}
-          </View>
+          <JobGroups onChange={setJobGroup} value={jobGroup} />
         </>
       )}
       {error && <T tone="warn">{error}</T>}

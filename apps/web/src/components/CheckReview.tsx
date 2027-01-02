@@ -5,6 +5,8 @@ import {
   EDUCATIONS,
   FACT_NAMES,
   formatDateTime,
+  JOB_EXAMPLES,
+  JOB_GROUP_HINT,
   JOB_GROUPS,
   JOB_TITLE_MAX,
   REJECT_TEXTS,
@@ -250,10 +252,13 @@ function FoundInput({
         >
           <option value="">골라 주세요</option>
           {JOB_GROUPS.map((j) => (
-            <option key={j}>{j}</option>
+            <option key={j} value={j}>
+              {j} ({JOB_EXAMPLES[j]})
+            </option>
           ))}
         </select>
       </label>
+      <p className="muted">{JOB_GROUP_HINT}</p>
     </>
   );
 }

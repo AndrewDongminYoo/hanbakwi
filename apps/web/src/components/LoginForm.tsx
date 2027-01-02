@@ -1,6 +1,6 @@
 "use client";
 
-import { JOB_GROUPS, type Gender } from "@hanbakwi/domain";
+import { JOB_EXAMPLES, JOB_GROUP_HINT, JOB_GROUPS, type Gender } from "@hanbakwi/domain";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "./client";
@@ -110,12 +110,18 @@ export function LoginForm({ next }: { next: string }) {
           </fieldset>
           <label>
             직군
-            <select className="input" name="jobGroup" required>
+            <select className="input" defaultValue="" name="jobGroup" required>
+              <option disabled value="">
+                골라 주세요
+              </option>
               {JOB_GROUPS.map((j) => (
-                <option key={j}>{j}</option>
+                <option key={j} value={j}>
+                  {j} ({JOB_EXAMPLES[j]})
+                </option>
               ))}
             </select>
           </label>
+          <p className="muted">{JOB_GROUP_HINT}</p>
         </>
       )}
       {error && (

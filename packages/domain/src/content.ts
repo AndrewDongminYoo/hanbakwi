@@ -102,16 +102,42 @@ export const FAQ = [
   },
 ] as const;
 
+/** In the order of every list. "기타" stays at the end. */
 export const JOB_GROUPS = [
-  "개발·데이터",
-  "교육·연구",
-  "금융·회계",
+  "의료·보건",
+  "법률·세무·회계",
+  "공무원·공공기관",
+  "교육",
+  "연구",
+  "금융·보험",
+  "IT·데이터",
+  "엔지니어·제조·건설",
   "기획·마케팅",
+  "경영·사무",
   "디자인·콘텐츠",
-  "의료·법률",
-  "제조·기술",
-  "공공·기타",
+  "영업·유통",
+  "서비스·자영업",
+  "기타",
 ] as const;
+export type JobGroup = (typeof JOB_GROUPS)[number];
+export const JOB_EXAMPLES: Record<JobGroup, string> = {
+  "의료·보건": "의사, 약사, 간호사",
+  "법률·세무·회계": "변호사, 세무사, 회계사",
+  "공무원·공공기관": "공무원, 공기업, 경찰, 소방, 군인",
+  교육: "교사, 교수, 강사",
+  연구: "연구원, 박사 과정",
+  "금융·보험": "은행, 증권, 보험",
+  "IT·데이터": "개발자, 데이터 분석가",
+  "엔지니어·제조·건설": "설계, 생산, 건축",
+  "기획·마케팅": "기획자, 마케터",
+  "경영·사무": "인사, 총무, 재무",
+  "디자인·콘텐츠": "디자이너, 작가, PD",
+  "영업·유통": "영업, 무역, MD",
+  "서비스·자영업": "요식업, 미용, 사업자",
+  기타: "위에 없는 직업",
+};
+export const JOB_GROUP_HINT =
+  "두 직군에 걸치면 하는 일을 기준으로 골라 주세요. 공립학교 교사는 교육이에요.";
 
 /** They say nothing about the partner, so they can stay when the profile is hidden. */
 export const TOPICS = [

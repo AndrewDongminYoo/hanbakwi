@@ -87,7 +87,7 @@ test("the card has no name, phone number or ID", () => {
     education: { checked: false, level: "대졸" } as const,
     id: "secret-id",
     jobChecked: true,
-    jobGroup: "개발·데이터",
+    jobGroup: "IT·데이터",
     jobTitle: "데이터 분석가",
     maritalChecked: true,
     name: NAME,
@@ -99,7 +99,7 @@ test("the card has no name, phone number or ID", () => {
     idealType: "나",
     introduction: "가",
     jobChecked: true,
-    jobGroup: "개발·데이터",
+    jobGroup: "IT·데이터",
     maritalChecked: true,
   });
 });

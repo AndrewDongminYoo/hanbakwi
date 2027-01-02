@@ -20,18 +20,18 @@ export const SAMPLES: readonly Sample[] = [
   },
   {
     id: "job-data",
-    sha256: "3b14081345aa7157404788b4aa6f508aeb9559157ffbbcfba07a8e5d1fb7addd",
+    sha256: "c71d01ea13dff3b3a5adfbd4b1d4509f59c2e3240dbf239ae72a6310aaf26ebe",
     title: "재직증명서 · 앱 개발자",
   },
   {
     id: "job-teaching",
-    sha256: "05bea4eb0b29b3948c5b0c5329e282e5bf9d3530582ac79aa80fa602478bf263",
+    sha256: "884123af4fe0b598c3bd973cdc6fa5373d9ea60756f4072d93f6362f4da07815",
     title: "재직증명서 · 초등학교 교사",
   },
   {
     id: "job-finance",
-    sha256: "20a73a51440baf8f3f6f509f4c6cc96a64c59a140b17495ef4af9dafbd3b4092",
-    title: "재직증명서 · 회계사",
+    sha256: "28ec1288fd9a168601fc4a3f2e98140cdfe12f5803fcf9b474099b48284b3656",
+    title: "재직증명서 · 은행원",
   },
   {
     id: "job-marketing",
@@ -45,18 +45,48 @@ export const SAMPLES: readonly Sample[] = [
   },
   {
     id: "job-medical",
-    sha256: "71f14a734304a3a4f2cabdcfe912a181e3b50feb67cb616cf97c7712d717754d",
+    sha256: "5bbd0e2ddef995977796a6605708ef9249d95bbea992c852ee08867c01feb9a8",
     title: "재직증명서 · 간호사",
   },
   {
     id: "job-engineering",
-    sha256: "b8fc90a0d5f6df4d3839dc8c2446dbada732b5e39fb7366071b82a7acd8aeb32",
+    sha256: "34d4f2eb541cdca7abd2c6684fd7589188ebf45a31256bbce10623387f36f5c5",
     title: "재직증명서 · 기계 설계 기사",
   },
   {
     id: "job-public",
-    sha256: "0ba218cf23ac57471952b42bfb3569450be97ee2d2a5395a724423e3440f7047",
-    title: "재직증명서 · 사서",
+    sha256: "3750e741450ea7f6c3dfa3e1bcbc3a140e88c3d3ac46ae3e133eb93cb2450164",
+    title: "재직증명서 · 구청 주무관",
+  },
+  {
+    id: "job-legal",
+    sha256: "3fa9e140e12b2d805a74c6b8d60b2f7fc8f8c93e242d6d0d5785a861ff7e9fb9",
+    title: "재직증명서 · 변호사",
+  },
+  {
+    id: "job-research",
+    sha256: "bdfd5d66251bba19d2f27324cbd6efe156faa73037202b506c0e444581d3a697",
+    title: "재직증명서 · 연구원",
+  },
+  {
+    id: "job-office",
+    sha256: "9bc852027d9badb516f927d8da1082f96922db792bbebe5ffdb2564104b171d6",
+    title: "재직증명서 · 인사 담당자",
+  },
+  {
+    id: "job-sales",
+    sha256: "bb65cb7a84382c364ea8da9dfd292209875a5bd55b875758b5a9bb2553690776",
+    title: "재직증명서 · 해외 영업 담당자",
+  },
+  {
+    id: "job-service",
+    sha256: "9c7deba2d3f12a7e21a6d46006142a47b8b60591db85c53f1e236753f7e39845",
+    title: "재직증명서 · 제과점 대표",
+  },
+  {
+    id: "job-other",
+    sha256: "c9377fb0a8109cfac596da61fcd2b8c58395d580e55f16278546852910eecca1",
+    title: "재직증명서 · 농업인",
   },
   {
     id: "education-high",

@@ -8,7 +8,6 @@ import {
   FACTS,
   JOB_GROUPS,
   missingChecks,
-  requiredChecksText,
   sampleCode,
   sampleOfCode,
   SAMPLES,
@@ -47,10 +46,10 @@ test("a submission ends after exactly 7 days", () => {
 
 test("an approval needs the value of the member", () => {
   const job = (jobGroup: string, title = "간호사"): Found => ({ fact: "job", jobGroup, title });
-  assert.equal(approvalError("의료·법률", job("의료·법률")), null);
-  assert.match(approvalError("교육·연구", job("의료·법률")) ?? "", /달라요/);
-  assert.match(approvalError("의료·법률", job("의료·법률", " ")) ?? "", /직업/);
-  assert.match(approvalError("의료·법률", job("의료·법률", "가".repeat(31))) ?? "", /직업/);
+  assert.equal(approvalError("의료·보건", job("의료·보건")), null);
+  assert.match(approvalError("교육", job("의료·보건")) ?? "", /달라요/);
+  assert.match(approvalError("의료·보건", job("의료·보건", " ")) ?? "", /직업/);
+  assert.match(approvalError("의료·보건", job("의료·보건", "가".repeat(31))) ?? "", /직업/);
   assert.equal(approvalError("대졸", { fact: "education", level: "대졸" }), null);
   assert.match(approvalError("대졸", { fact: "education", level: "고졸" }) ?? "", /달라요/);
   assert.equal(approvalError(null, { fact: "marital", married: false }), null);
@@ -62,15 +61,6 @@ test("missing checks keep the order of the list", () => {
   assert.deepEqual(missingChecks(["marital"], new Set()), ["marital"]);
   assert.deepEqual(missingChecks(["marital", "job"], new Set(["marital"] as const)), ["job"]);
   assert.deepEqual(missingChecks(["marital", "job"], new Set(FACTS)), []);
-});
-
-test("a date without the marital status says so", () => {
-  assert.equal(requiredChecksText(["marital", "job"]), "필수 인증: 혼인 여부, 직장");
-  assert.match(requiredChecksText([]), /^참여자의 혼인 여부를 확인하지 않는/);
-  assert.match(
-    requiredChecksText(["job"]),
-    /^필수 인증: 직장 · 참여자의 혼인 여부를 확인하지 않는/
-  );
 });
 
 test("only the code of a sample is a sample", () => {

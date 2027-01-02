@@ -33,6 +33,7 @@ function schedule(over: Partial<Schedule> = {}): Schedule {
     listPrice: { female: 35000, male: 49000 },
     meetupId: "m1",
     price: { female: 35000, male: 49000 },
+    jobGroups: { female: null, male: null },
     requiredChecks: ["marital"],
     startsAt: kstTime(TODAY + 4, 19),
     state: "open",

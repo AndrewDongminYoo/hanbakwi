@@ -146,7 +146,7 @@ test("a member can send one for each relation, and the other person sees who and
     const person = {
       birthBand: "90년대 초반",
       jobChecked: false,
-      jobGroup: "개발·데이터",
+      jobGroup: "IT·데이터",
       metAt: START,
       number: 1,
       title: "성수 한바퀴 클래식",

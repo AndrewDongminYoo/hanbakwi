@@ -2,27 +2,30 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   ApiError,
   arrivalPenalty,
+  blockText,
   CHECK_IN_OPENS_MS,
   checkInOpen,
   CODE_MS,
   factNames,
   firstRound,
+  fitsJobGroup,
   hasRounds,
   meetupEnd,
   missingChecks,
   partnerNumber,
+  requiredFor,
   roundAt,
   tableOf,
   type DayRound,
   type DayView,
-  type Fact,
   type Gender,
   type ProgramId,
   type ScheduleState,
 } from "@hanbakwi/domain";
 import { answerState } from "./answers.ts";
 import type { User } from "./auth.ts";
-import { checkedFacts } from "./checks.ts";
+import { checkedFacts, shownFacts } from "./checks.ts";
+import { CONDITION_COLUMNS, toCondition, type ConditionRow } from "./condition.ts";
 import { connectionState } from "./connections.ts";
 import { returnDueCupids } from "./cupids.ts";
 import { joinTransaction, transaction, type Db } from "./db.ts";
@@ -33,7 +36,7 @@ const MAX_FAILURES = 5;
 const FAILURE_WINDOW = 5 * 60_000;
 
 /** The facts of one meetup day. `secret` must never leave the server. */
-export interface Day {
+export interface Day extends ConditionRow {
   durationMinutes: number;
   id: string;
   /** When the operator confirmed that everybody left. */
@@ -45,14 +48,12 @@ export interface Day {
   startedAt: number | null;
   startsAt: number;
   state: ScheduleState;
-  /** A list of facts as JSON. */
-  requiredChecks: string;
   title: string;
   venue: string;
 }
 
 export const DAY_SQL = `SELECT s.id, s.starts_at AS startsAt, s.state, s.venue, s.check_in_secret AS secret,
-  s.started_at AS startedAt, s.left_at AS leftAt, s.rounds, s.revision, s.required_checks AS requiredChecks, m.title, m.program_id AS programId, m.duration_minutes AS durationMinutes
+  s.started_at AS startedAt, s.left_at AS leftAt, s.rounds, s.revision, ${CONDITION_COLUMNS}, m.title, m.program_id AS programId, m.duration_minutes AS durationMinutes
   FROM schedules s JOIN meetups m ON m.id = s.meetup_id`;
 
 export function loadDay(db: Db, id: string): Day {
@@ -61,9 +62,25 @@ export function loadDay(db: Db, id: string): Day {
   return day;
 }
 
-/** The required checks of this date that the person does not have. */
-export const missingFor = (db: Db, day: Day, userId: string): Fact[] =>
-  missingChecks(JSON.parse(day.requiredChecks) as Fact[], checkedFacts(db, userId));
+/** Why this person cannot take part in the date, or null. An order does not change it. */
+export function accessProblem(
+  db: Db,
+  day: Day,
+  person: { gender: Gender; id: string }
+): ApiError | null {
+  const condition = toCondition(day);
+  const { jobGroup } = shownFacts(db, person.id);
+  if (!fitsJobGroup(condition, { gender: person.gender, jobGroup }))
+    return new ApiError(409, "jobGroup", blockText("jobGroup", condition, person.gender));
+  const missing = missingChecks(requiredFor(condition, person.gender), checkedFacts(db, person.id));
+  return missing.length === 0
+    ? null
+    : new ApiError(
+        409,
+        "checkRequired",
+        `이 모임은 인증이 필요해요: ${factNames(missing)}. 운영자에게 알려 주세요.`
+      );
+}
 
 /** From the time when the check-in opens until the end, also for a member who does not check in. */
 export function captureBlockIn(db: Db, user: User, now: number): number | null {
@@ -164,13 +181,8 @@ export function checkIn(
         "지금은 체크인할 수 없어요. 모임 시작 30분 전부터 끝날 때까지 할 수 있어요."
       );
     if (!loadCheckIn(db, scheduleId, user.id)) {
-      const missing = missingFor(db, day, user.id);
-      if (missing.length > 0)
-        throw new ApiError(
-          409,
-          "checkRequired",
-          `이 모임은 인증이 필요해요: ${factNames(missing)}. 운영자에게 알려 주세요.`
-        );
+      const problem = accessProblem(db, day, user);
+      if (problem) throw problem;
       if (isBlocked(db, scheduleId, user.id, now))
         throw new ApiError(
           429,

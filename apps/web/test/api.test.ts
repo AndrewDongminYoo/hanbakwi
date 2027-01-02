@@ -350,7 +350,7 @@ test("login codes expire after five wrong attempts, and minors cannot join", asy
   const identity = {
     birthDate: "2008-03-11",
     gender: "male",
-    jobGroup: "개발·데이터",
+    jobGroup: "IT·데이터",
     name: "미성년",
   };
   assert.equal(
@@ -375,7 +375,7 @@ test("browsers get an HttpOnly cookie and never see the token", async () => {
   const { demoCode } = (await (await post("/auth/request", { phone: "01099998888" })).json()) as {
     demoCode: string;
   };
-  const identity = { birthDate: "1993-03-11", gender: "male", jobGroup: "개발·데이터", name: "웹" };
+  const identity = { birthDate: "1993-03-11", gender: "male", jobGroup: "IT·데이터", name: "웹" };
   const response = await post("/auth/verify", { code: demoCode, identity, phone: "01099998888" });
   assert.deepEqual(await response.json(), { needsSignup: false, token: null });
   assert.match(response.headers.get("set-cookie") ?? "", /HttpOnly; SameSite=Lax/);

@@ -1,12 +1,27 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { JOB_GROUPS } from "@hanbakwi/domain";
 import { seed } from "./seed.ts";
 
 export type Db = DatabaseSync;
 
 /** The schema has no migrations. Raise this number with every change to it. */
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
+
+/** The job groups of one gender, or null without a condition. */
+const jobsColumn = (name: string) =>
+  `${name} TEXT CHECK (${name} IS NULL OR (json_valid(${name}) AND json_type(${name}) = 'array' AND json_array_length(${name}) > 0))`;
+
+/** A CHECK cannot read the elements of a list. */
+function jobsTrigger(event: "INSERT" | "UPDATE"): string {
+  const known = JOB_GROUPS.map((group) => `'${group}'`).join(",");
+  const unknown = (name: string) =>
+    `SELECT 1 FROM json_each(coalesce(NEW.${name}, '[]')) WHERE type <> 'text' OR value NOT IN (${known})`;
+  return `CREATE TRIGGER known_jobs_${event.toLowerCase()} BEFORE ${event} ON schedules BEGIN
+  SELECT RAISE(ABORT, 'unknown job group') WHERE EXISTS (${unknown("jobs_male")} UNION ALL ${unknown("jobs_female")});
+END;`;
+}
 
 const SCHEMA = `
 CREATE TABLE users (
@@ -37,8 +52,11 @@ CREATE TABLE schedules (
   check_in_secret TEXT NOT NULL DEFAULT (lower(hex(randomblob(32)))),
   started_at INTEGER, rounds INTEGER, arrivals_settled INTEGER NOT NULL DEFAULT 0,
   revision INTEGER NOT NULL DEFAULT 0, left_at INTEGER, results_announced INTEGER NOT NULL DEFAULT 0,
-  required_checks TEXT NOT NULL DEFAULT '["marital"]' CHECK (json_valid(required_checks))
+  required_checks TEXT NOT NULL DEFAULT '["marital"]' CHECK (json_valid(required_checks)),
+  ${jobsColumn("jobs_male")}, ${jobsColumn("jobs_female")}
 );
+${jobsTrigger("INSERT")}
+${jobsTrigger("UPDATE")}
 CREATE INDEX schedules_start ON schedules (starts_at);
 CREATE TABLE orders (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), schedule_id TEXT NOT NULL REFERENCES schedules(id),

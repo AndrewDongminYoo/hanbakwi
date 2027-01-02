@@ -4,7 +4,7 @@ import {
   ApiError,
   bestCoupon,
   birthYearsLabel,
-  BLOCK_MESSAGES,
+  blockText,
   checkMark,
   CONSENTS,
   couponLabel,
@@ -95,13 +95,13 @@ export function SchedulePanel({
               <small>
                 남 {birthYearsLabel(s.birthYears.male)} · 여 {birthYearsLabel(s.birthYears.female)}
               </small>
-              <small>{requiredChecksText(s.requiredChecks)}</small>
+              <small>{requiredChecksText(s, me?.gender ?? null)}</small>
               {s.earlyUntil && (
                 <small className="accent">얼리버드 · {formatDateTime(s.earlyUntil)}까지</small>
               )}
               {seats && <small className="seats">{seats}</small>}
               {s.block && s.block !== "soldOut" && (
-                <small className="warn">{BLOCK_MESSAGES[s.block]}</small>
+                <small className="warn">{me && blockText(s.block, s, me.gender)}</small>
               )}
             </label>
           );

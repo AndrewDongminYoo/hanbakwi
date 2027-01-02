@@ -13,6 +13,7 @@ import {
   meetupEnd,
   NOT_A_SAMPLE,
   REJECT_TEXTS,
+  requiredFor,
   sampleOfCode,
   samplePath,
   SAMPLES,
@@ -21,6 +22,7 @@ import {
   type Education,
   type Fact,
   type Found,
+  type Gender,
   type MyChecks,
   type RejectReason,
   type ShownFacts,
@@ -28,6 +30,7 @@ import {
 } from "@hanbakwi/domain";
 import type { User } from "./auth.ts";
 import { DAY_SQL, type Day } from "./check-in.ts";
+import { CONDITION_COLUMNS, toCondition, type ConditionRow } from "./condition.ts";
 import { joinTransaction, transaction, type Db } from "./db.ts";
 import { all, notify, one, run } from "./service.ts";
 
@@ -114,8 +117,8 @@ export function myChecks(db: Db, user: User, now: number): MyChecks {
 
 // --- Values ---------------------------------------------------------------
 
-const requires = (requiredChecks: string, fact: Fact) =>
-  (JSON.parse(requiredChecks) as Fact[]).includes(fact);
+const requires = (r: ConditionRow, gender: Gender, fact: Fact) =>
+  requiredFor(toCondition(r), gender).includes(fact);
 
 /** A member who paid must not lose a check that the meetup needs. */
 function refuseWhileInUse(db: Db, user: User, fact: Fact, now: number): void {
@@ -123,7 +126,7 @@ function refuseWhileInUse(db: Db, user: User, fact: Fact, now: number): void {
     db,
     `${DAY_SQL} WHERE s.id IN (SELECT schedule_id FROM orders WHERE user_id = ? AND status = 'paid')`,
     user.id
-  ).some((day) => now < meetupEnd(day) && requires(day.requiredChecks, fact));
+  ).some((day) => now < meetupEnd(day) && requires(day, user.gender, fact));
   if (inUse)
     throw new ApiError(
       409,
@@ -157,13 +160,13 @@ function changeValue(
   );
   // An old reason must not come back when the member returns to an old value.
   run(db, "UPDATE submissions SET outdated = 1 WHERE user_id = ? AND fact = ?", user.id, fact);
-  for (const w of all<{ id: string; requiredChecks: string }>(
+  for (const w of all<ConditionRow & { id: string }>(
     db,
-    `SELECT s.id, s.required_checks AS requiredChecks FROM waitlist w
+    `SELECT s.id, ${CONDITION_COLUMNS} FROM waitlist w
     JOIN schedules s ON s.id = w.schedule_id WHERE w.user_id = ?`,
     user.id
   ))
-    if (requires(w.requiredChecks, fact))
+    if (requires(w, user.gender, fact))
       run(db, "DELETE FROM waitlist WHERE user_id = ? AND schedule_id = ?", user.id, w.id);
 }
 

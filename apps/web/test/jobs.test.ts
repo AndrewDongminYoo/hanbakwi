@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   DAY,
+  JOB_GROUPS,
   kstDayNumber,
-  type Fact,
   type Gender,
   type Home,
   type JobGroup,
@@ -11,9 +11,10 @@ import {
   type Payment,
   type Recommendations,
 } from "@hanbakwi/domain";
+import { accessProblem, DAY_SQL, type Day } from "../src/server/check-in.ts";
 import { offerDraft } from "../src/server/offers.ts";
 import { app, consents, START } from "./app.ts";
-import { code, meetup, MINUTE, type App } from "./meetup.ts";
+import { code, meetup, type App } from "./meetup.ts";
 
 type Refusal = { code: string; message: string };
 const DOCTORS: JobGroup[] = ["의료·보건", "법률·세무·회계"];
@@ -224,4 +225,67 @@ test("only the recommendations leave out a date that does not fit", async () => 
   a.db.exec("UPDATE schedules SET jobs_male = NULL");
   const again = (await a.call<Home>("GET", "/home", token)).data;
   assert.deepEqual(new Set(ids([...again.nearby, ...again.themed, ...again.thisWeek])), before);
+});
+
+test("two sample meetups are for certain job groups", async () => {
+  const a = app();
+  const read = (id: string) =>
+    a.db
+      .prepare(
+        `SELECT m.title, s.starts_at AS at, s.jobs_male AS male, s.jobs_female AS female, s.cap_male AS capacity,
+          (SELECT count(*) FROM orders o JOIN users u ON u.id = o.user_id WHERE o.schedule_id = s.id AND u.gender = 'male') AS men,
+          (SELECT count(*) FROM orders o JOIN users u ON u.id = o.user_id WHERE o.schedule_id = s.id AND u.gender = 'female') AS women
+        FROM schedules s JOIN meetups m ON m.id = s.meetup_id WHERE m.id = ?`
+      )
+      .all(id)
+      .map((r) => [
+        r.title,
+        kstDayNumber(Number(r.at)) - kstDayNumber(START),
+        JSON.parse(String(r.male)),
+        JSON.parse(String(r.female)),
+        r.men,
+        r.women,
+        r.capacity,
+      ]);
+  const teachers = ["공무원·공공기관", "교육"];
+  assert.deepEqual(read("m20"), [["삼성 의료·법률 전문직 모임", 8, DOCTORS, null, 8, 8, 12]]);
+  assert.deepEqual(read("m21"), [["광화문 공무원·교사 모임", 9, teachers, teachers, 8, 8, 12]]);
+});
+
+test("everybody on a sample date can take part in it", async () => {
+  const a = app();
+  await a.join(1);
+  const days = a.db.prepare(`${DAY_SQL} WHERE s.id NOT LIKE 'demo-%'`).all() as unknown as Day[];
+  let people = 0;
+  for (const day of days)
+    for (const guest of a.db
+      .prepare(
+        "SELECT u.id, u.gender FROM orders o JOIN users u ON u.id = o.user_id WHERE o.schedule_id = ?"
+      )
+      .all(day.id) as unknown as Array<{ gender: Gender; id: string }>) {
+      assert.equal(accessProblem(a.db, day, guest), null, `${day.title} ${guest.id}`);
+      people += 1;
+    }
+  assert.ok(people > 100);
+  for (const gender of ["male", "female"]) {
+    const groups = a.db
+      .prepare(
+        "SELECT DISTINCT job_group AS g FROM users WHERE npc = 1 AND gender = ? AND id NOT LIKE 'npc-job-%'"
+      )
+      .all(gender);
+    assert.deepEqual(groups.map((r) => r.g).sort(), [...JOB_GROUPS].sort());
+  }
+});
+
+test("a doctor and a woman without a checked job apply to the same date", async () => {
+  const a = app();
+  const doctor = await member(a, 1, "male", FITS, true);
+  const woman = await member(a, 2, "female", "기타", false);
+  const [date] = await a.schedules("m20", doctor.token);
+  assert.ok(date);
+  for (const { token } of [doctor, woman]) assert.equal((await a.buy(token, date.id)).status, 200);
+  a.clock.now += 8 * DAY;
+  const row = a.db.prepare("SELECT state FROM schedules WHERE id = ?");
+  await a.me(doctor.token);
+  assert.equal(row.get(date.id)?.state, "confirmed");
 });

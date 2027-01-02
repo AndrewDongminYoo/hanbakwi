@@ -3,10 +3,13 @@ import {
   DAY,
   HOUR,
   EDUCATIONS,
+  GENDERS,
   JOB_GROUPS,
   kstDayNumber,
   kstTime,
   type Gender,
+  type JobGroup,
+  type PerGender,
   type ProgramId,
 } from "@hanbakwi/domain";
 import type { Db } from "./db.ts";
@@ -242,16 +245,16 @@ const REVIEWS: Array<[number, string, number, string]> = [
   [12, "차**", 5, "멀리 가지 않아도 참여할 수 있어서 좋았어요."],
 ];
 
+const ADD_PERSON = `INSERT INTO users (id, phone, name, birth_year, gender, job_group, invite_code, npc,
+      marital_checked_at, job_checked_at, job_title, education, education_checked_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`;
+
 export const personId = (gender: Gender, index: number) =>
   `npc-${gender}-${index % PEOPLE_PER_GENDER}`;
 
 export function seed(db: Db, now: number): void {
   const today = kstDayNumber(now);
-  const addUser = db.prepare(
-    `INSERT INTO users (id, phone, name, birth_year, gender, job_group, invite_code, npc,
-      marital_checked_at, job_checked_at, job_title, education, education_checked_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
-  );
+  const addUser = db.prepare(ADD_PERSON);
   for (const [g, gender] of (["male", "female"] as const).entries()) {
     for (let i = 0; i < PEOPLE_PER_GENDER; i += 1) {
       const n = g * PEOPLE_PER_GENDER + i;
@@ -320,6 +323,7 @@ export function seed(db: Db, now: number): void {
   });
   addPastSchedule(db, today, now);
   addReadySchedule(db, now);
+  addJobMeetups(db, today, now);
   const addReview = db.prepare("INSERT INTO reviews VALUES (?, ?, ?, ?, ?, ?)");
   REVIEWS.forEach(([mi, author, rating, text], i) => {
     addReview.run(
@@ -392,6 +396,109 @@ function addReadySchedule(db: Db, now: number): void {
   }
 }
 
+const JOB_MEETUPS: Array<{
+  about: string[];
+  /** Days from today. */
+  day: number;
+  id: string;
+  jobs: PerGender<readonly JobGroup[] | null>;
+  regionId: string;
+  summary: string;
+  title: string;
+}> = [
+  {
+    about: [
+      "남성은 의료·보건과 법률·세무·회계 직군에서 직장 인증을 마친 분만 참여해요.",
+      "여성은 직군 제한 없이 참여할 수 있어요.",
+      "일이 바쁜 분들이 편하게 쉬어 갈 수 있게 천천히 진행해요.",
+    ],
+    day: 8,
+    id: "m20",
+    jobs: { female: null, male: ["의료·보건", "법률·세무·회계"] },
+    regionId: "samseong",
+    summary: "직장을 서류로 확인한 의료·법률 전문직 남성과 만나는 모임이에요.",
+    title: "삼성 의료·법률 전문직 모임",
+  },
+  {
+    about: [
+      "남녀 모두 공무원·공공기관과 교육 직군에서 직장 인증을 마친 분만 참여해요.",
+      "비슷한 하루를 보내는 사람끼리 일과 방학, 휴가 이야기로 시작해요.",
+    ],
+    day: 9,
+    id: "m21",
+    jobs: { female: ["공무원·공공기관", "교육"], male: ["공무원·공공기관", "교육"] },
+    regionId: "gwanghwamun",
+    summary: "직장을 서류로 확인한 공무원과 교사가 만나는 모임이에요.",
+    title: "광화문 공무원·교사 모임",
+  },
+];
+const JOB_PEOPLE = 8;
+
+/**
+ * Two dates with a condition. They have their own people, because only about
+ * three of the others are in one job group.
+ */
+function addJobMeetups(db: Db, today: number, now: number): void {
+  const addUser = db.prepare(ADD_PERSON);
+  let serial = PEOPLE_PER_GENDER * 2;
+  for (const { about, day, id, jobs, regionId, summary, title } of JOB_MEETUPS) {
+    db.prepare("INSERT INTO meetups VALUES (?, 'theme', ?, ?, ?, ?, ?, 120)").run(
+      id,
+      regionId,
+      title,
+      summary,
+      JSON.stringify(about),
+      "음료 한 잔과 가벼운 간식"
+    );
+    const list = (gender: Gender) => jobs[gender] && JSON.stringify(jobs[gender]);
+    db.prepare(
+      `INSERT INTO schedules (id, meetup_id, starts_at, venue, list_male, list_female, cap_male, cap_female, jobs_male, jobs_female)
+      VALUES (?, ?, ?, ?, 59000, 45000, ?, ?, ?, ?)`
+    ).run(
+      `${id}-date`,
+      id,
+      kstTime(today + day, 19),
+      `${title} 샘플 장소`,
+      CAPACITY,
+      CAPACITY,
+      list("male"),
+      list("female")
+    );
+    for (const gender of GENDERS) {
+      const groups = jobs[gender];
+      if (!groups) {
+        fillSeats(db, `${id}-date`, gender, JOB_PEOPLE, 0, now);
+        continue;
+      }
+      for (let i = 0; i < JOB_PEOPLE; i += 1) {
+        const person = `npc-job-${gender}-${serial}`;
+        addUser.run(
+          person,
+          `0100000${String(serial).padStart(4, "0")}`,
+          `샘플 ${serial + 1}`,
+          1987 + ((i * 3) % 12),
+          gender,
+          groups[i % groups.length] ?? "기타",
+          `NPC${serial}`,
+          now,
+          now,
+          "샘플 직업",
+          null,
+          null
+        );
+        addOrder(db, `${id}-${gender}-${i}`, person, `${id}-date`, now);
+        serial += 1;
+      }
+    }
+  }
+}
+
+function addOrder(db: Db, id: string, userId: string, scheduleId: string, now: number): void {
+  db.prepare(
+    "INSERT INTO orders (id, user_id, schedule_id, price, coupon_discount, credit_used, cash, created_at) VALUES (?, ?, ?, 0, 0, 0, 0, ?)"
+  ).run(id, userId, scheduleId, now - 2 * DAY);
+}
+
 function fillSeats(
   db: Db,
   scheduleId: string,
@@ -400,17 +507,8 @@ function fillSeats(
   offset: number,
   now: number
 ): void {
-  const add = db.prepare(
-    "INSERT INTO orders (id, user_id, schedule_id, price, coupon_discount, credit_used, cash, created_at) VALUES (?, ?, ?, 0, 0, 0, 0, ?)"
-  );
-  for (let i = 0; i < count; i += 1) {
-    add.run(
-      `${scheduleId}-${gender}-${i}`,
-      personId(gender, offset + i),
-      scheduleId,
-      now - 2 * DAY
-    );
-  }
+  for (let i = 0; i < count; i += 1)
+    addOrder(db, `${scheduleId}-${gender}-${i}`, personId(gender, offset + i), scheduleId, now);
 }
 
 /**

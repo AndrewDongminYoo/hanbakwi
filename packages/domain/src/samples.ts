@@ -19,13 +19,13 @@ export const SAMPLES: readonly Sample[] = [
     title: "가족관계증명서 · 배우자 있음",
   },
   {
-    id: "job-data",
-    sha256: "c71d01ea13dff3b3a5adfbd4b1d4509f59c2e3240dbf239ae72a6310aaf26ebe",
+    id: "job-it",
+    sha256: "20706c9eac4d8cde270327a5c9f0eebd8026f5ad45eac020c192a1063618bb19",
     title: "재직증명서 · 앱 개발자",
   },
   {
-    id: "job-teaching",
-    sha256: "884123af4fe0b598c3bd973cdc6fa5373d9ea60756f4072d93f6362f4da07815",
+    id: "job-teacher",
+    sha256: "a7c7bf5fbf2ba86ade1c85c5617498a1062c463a1f8c1f23e9600ba2fd03fe21",
     title: "재직증명서 · 초등학교 교사",
   },
   {
@@ -44,13 +44,13 @@ export const SAMPLES: readonly Sample[] = [
     title: "재직증명서 · 그래픽 디자이너",
   },
   {
-    id: "job-medical",
-    sha256: "5bbd0e2ddef995977796a6605708ef9249d95bbea992c852ee08867c01feb9a8",
+    id: "job-nurse",
+    sha256: "0af69f9bd0255dca0a4b95946d18f3e7124642173d203c1016c0b9cf7b4584ef",
     title: "재직증명서 · 간호사",
   },
   {
-    id: "job-engineering",
-    sha256: "34d4f2eb541cdca7abd2c6684fd7589188ebf45a31256bbce10623387f36f5c5",
+    id: "job-engineer",
+    sha256: "410f8e52738e790f8c8d64745e48fe7fb4c00dee8a939ba913bd10961190ad92",
     title: "재직증명서 · 기계 설계 기사",
   },
   {

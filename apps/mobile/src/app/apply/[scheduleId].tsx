@@ -98,21 +98,20 @@ function Form() {
       </Screen>
     );
 
-  // The member can change the job group while this page is open.
-  if (schedule.block === "jobGroup")
+  // The page can be opened directly, and a reason can appear while it is open.
+  if (schedule.block)
     return (
-      <Screen>
+      <Screen
+        footer={
+          // For another reason, such as the age, a document would not help.
+          schedule.block === "checkRequired" && <MissingChecks missing={schedule.missingChecks} />
+        }
+      >
         <T tone="h2">{data.meetup.title}</T>
         <T tone="muted">{formatDateTime(schedule.startsAt)}</T>
-        <T tone="warn">{blockText(schedule.block, schedule, me.gender)}</T>
-      </Screen>
-    );
-  // For another reason, such as the age, a document would not help.
-  if (schedule.block === "checkRequired")
-    return (
-      <Screen footer={<MissingChecks missing={schedule.missingChecks} />}>
-        <T tone="h2">{data.meetup.title}</T>
-        <T tone="muted">{formatDateTime(schedule.startsAt)}</T>
+        {schedule.block !== "checkRequired" && (
+          <T tone="warn">{blockText(schedule.block, schedule, me.gender)}</T>
+        )}
       </Screen>
     );
 

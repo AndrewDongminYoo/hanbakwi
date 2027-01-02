@@ -302,7 +302,7 @@ test("a member submits each fact, by a file and by a code", async () => {
     [marital.state, marital.endsAt, marital.reason],
     ["review", START + CHECK_REVIEW_MS, null]
   );
-  assert.equal((await scan(a, token, "job", "job-data")).status, 200);
+  assert.equal((await scan(a, token, "job", "job-it")).status, 200);
   assert.equal((await upload(a, token, "education", FILE("education-university"))).status, 200);
   assert.deepEqual(stored(a), [
     ["marital", null, null, 1],
@@ -367,7 +367,7 @@ test("nothing of another file is kept or logged", async (t) => {
   assert.ok(pulled < 60, "the server stops at the limit");
   assert.deepEqual(code(await upload(a, null, "marital", endless())), [401, "signInRequired"]);
   assert.equal((await upload(a, token, "other", FILE("family-single"))).status, 404);
-  for (const value of ["hanbakwi-sample:other", "family-single", ""])
+  for (const value of ["hanbakwi-sample:other", "hanbakwi-sample:job-data", "family-single", ""])
     assert.deepEqual(
       code(await a.call<Checks>("POST", "/checks/marital/code", token, { code: value })),
       [400, "notSample"]
@@ -464,14 +464,14 @@ test("a change of one fact leaves the other one as it is", async () => {
 test("a changed value closes its submission, and an old rejection stays hidden", async () => {
   const a = app();
   const token = await a.join(1);
-  await scan(a, token, "job", "job-data");
+  await scan(a, token, "job", "job-it");
   a.db.exec(
     "UPDATE submissions SET result = 'rejected', reason = 'mismatch', copy = NULL, decided_at = 1"
   );
   const rejected = factOf(await checksOf(a, token), "job");
   assert.deepEqual([rejected.state, rejected.reason], ["rejected", "mismatch"]);
   await facts(a, token, "교육");
-  const open = factOf((await scan(a, token, "job", "job-teaching")).data, "job").submissionId;
+  const open = factOf((await scan(a, token, "job", "job-teacher")).data, "job").submissionId;
   const back = factOf((await facts(a, token, "IT·데이터")).data, "job");
   assert.deepEqual([back.state, back.reason, back.submissionId], ["entered", null, null]);
   assert.equal((await openFile(a, token, open ?? "")).status, 404);
@@ -480,7 +480,7 @@ test("a changed value closes its submission, and an old rejection stays hidden",
 test("a change at the end of the 7 days still ends the submission", async () => {
   const a = app();
   const token = await a.join(1);
-  await scan(a, token, "job", "job-data");
+  await scan(a, token, "job", "job-it");
   const user = userByToken(a.db, token, START);
   assert.ok(user);
   // The time limit lies between the settlement of the request and its transaction.
@@ -547,7 +547,7 @@ test("nobody can tell an entered fact from an open, a rejected or an ended one",
     r.a.db.exec(`UPDATE users SET marital_checked_at = NULL WHERE id = '${man.id}'`);
     if (result !== "none")
       for (const [fact, sample] of [
-        ["job", "job-data"],
+        ["job", "job-it"],
         ["marital", "family-married"],
       ] as const)
         assert.equal((await scan(r.a, man.token, fact, sample)).status, 200);
@@ -592,7 +592,7 @@ async function queue() {
   await facts(a, token, "IT·데이터", "대졸");
   for (const [fact, sample] of [
     ["marital", "family-single"],
-    ["job", "job-data"],
+    ["job", "job-it"],
     ["education", "education-university"],
   ] as const) {
     a.clock.now += MINUTE;
@@ -719,7 +719,7 @@ test("a count of rejections belongs to one value", async () => {
   const q = await queue();
   await q.reject("job", "wrongType");
   await facts(q.a, q.token, "교육", "대졸");
-  await scan(q.a, q.token, "job", "job-teaching");
+  await scan(q.a, q.token, "job", "job-teacher");
   const job = (await q.admin("GET", "")).data.find((c) => c.fact === "job");
   assert.deepEqual([job?.value, job?.rejections, job?.lastReason], ["교육", 0, null]);
 });

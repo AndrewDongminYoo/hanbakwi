@@ -7,7 +7,7 @@ import type { Restriction } from "./penalties.ts";
 import type { Profile, ProfileCard, ShownFacts } from "./profile.ts";
 import type { ReportGroup } from "./report.ts";
 import type { MeetupCard } from "./search.ts";
-import type { Coupon, Gender, Meetup, PerGender, ScheduleState } from "./types.ts";
+import type { Coupon, Gender, Meetup, PerGender, Schedule, ScheduleState } from "./types.ts";
 
 export interface Me extends ShownFacts {
   id: string;
@@ -61,6 +61,8 @@ export interface ScheduleView {
   block: BlockReason | null;
   waitlisted: boolean;
   earlyUntil: number | null;
+  /** Who can take part, for both genders. */
+  jobGroups: Schedule["jobGroups"];
   requiredChecks: readonly Fact[];
   /** The required checks that the member does not have. Empty for a visitor. */
   missingChecks: Fact[];

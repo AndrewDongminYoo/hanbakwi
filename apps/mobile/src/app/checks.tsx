@@ -5,7 +5,6 @@ import {
   FACT_NAMES,
   formatDate,
   formatDateTime,
-  JOB_GROUPS,
   NOT_A_SAMPLE,
   NOT_MARRIED,
   REJECT_TEXTS,
@@ -17,6 +16,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Image, Linking, View } from "react-native";
 import { CodeScanner } from "@/components/CodeScanner";
+import { JobGroups } from "@/components/JobGroups";
 import { SignInGate } from "@/components/SignInGate";
 import { Box, Button, Chip, Screen, Sheet, Status, styles, T } from "@/components/ui";
 import { loadDocument, samplesUrl, type Picked } from "@/lib/documents";
@@ -364,11 +364,7 @@ function Editor({
   return (
     <Sheet onClose={() => !busy && onClose()} open={open} title="내용 바꾸기">
       <T tone="strong">직군</T>
-      <View style={styles.wrap}>
-        {JOB_GROUPS.map((j) => (
-          <Chip key={j} label={j} on={jobGroup === j} onPress={() => setJobGroup(j)} />
-        ))}
-      </View>
+      <JobGroups onChange={setJobGroup} value={jobGroup} />
       <T tone="strong">학력</T>
       <View style={styles.wrap}>
         {EDUCATIONS.map((e) => (

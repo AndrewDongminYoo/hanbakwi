@@ -1,4 +1,4 @@
-import { missingChecks, type Fact } from "./checks.ts";
+import { fitsJobGroup, missingChecks, requiredFor, type Condition, type Fact } from "./checks.ts";
 import { restrictionAt } from "./penalties.ts";
 import { DAY, daysUntil, kstDayNumber, kstTime } from "./time.ts";
 import {
@@ -29,17 +29,33 @@ export function acceptsBirthYear(s: Schedule, viewer: Viewer): boolean {
 }
 
 export type BlockReason =
-  "age" | "alreadyApplied" | "cancelled" | "checkRequired" | "restricted" | "soldOut" | "started";
+  | "age"
+  | "alreadyApplied"
+  | "cancelled"
+  | "checkRequired"
+  | "jobGroup"
+  | "restricted"
+  | "soldOut"
+  | "started";
 
 export const BLOCK_MESSAGES: Record<BlockReason, string> = {
   age: "이 일정의 참여 연령에 해당하지 않아요.",
   alreadyApplied: "이미 신청한 일정이에요.",
   cancelled: "취소된 일정이에요.",
   checkRequired: "필수 인증을 마치면 신청할 수 있어요.",
+  jobGroup: "이 일정에 참여할 수 있는 직군이 아니에요.",
   restricted: "이용 제한 기간에는 신청할 수 없어요.",
   soldOut: "자리가 모두 찼어요. 대기 등록을 하면 빈자리가 났을 때 알려드려요.",
   started: "이미 시작한 일정이에요.",
 };
+
+/** As `BLOCK_MESSAGES`, with the job groups of the date. */
+export function blockText(reason: BlockReason, s: Condition, gender: Gender): string {
+  const groups = s.jobGroups[gender];
+  return reason === "jobGroup" && groups
+    ? `이 일정은 ${groups.join(", ")} 직군만 신청할 수 있어요.`
+    : BLOCK_MESSAGES[reason];
+}
 
 export function blockReason(
   s: Schedule,
@@ -56,7 +72,10 @@ export function blockReason(
   if (context.alreadyApplied) return "alreadyApplied";
   if (restrictionAt(context.penalties, context.now).active) return "restricted";
   if (!acceptsBirthYear(s, viewer)) return "age";
-  if (missingChecks(s.requiredChecks, context.checked).length > 0) return "checkRequired";
+  // Before the checks, because a document would not help this member.
+  if (!fitsJobGroup(s, viewer)) return "jobGroup";
+  if (missingChecks(requiredFor(s, viewer.gender), context.checked).length > 0)
+    return "checkRequired";
   if (seatsLeft(s, viewer.gender) === 0) return "soldOut";
   return null;
 }

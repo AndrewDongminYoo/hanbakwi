@@ -1,4 +1,5 @@
 import { DAY } from "./time.ts";
+import type { Gender, Schedule, Viewer } from "./types.ts";
 
 /** What a member can prove with a document. */
 export type Fact = "education" | "job" | "marital";
@@ -87,14 +88,42 @@ export function approvalError(value: string | null, found: Found): string | null
 export const missingChecks = (required: readonly Fact[], checked: ReadonlySet<Fact>): Fact[] =>
   required.filter((fact) => !checked.has(fact));
 
-/** What a date asks of its members, for the page of the meetup. */
-export function requiredChecksText(required: readonly Fact[]): string {
-  const asks = required.length > 0 ? `필수 인증: ${factNames(required)}` : null;
+/** The part of a date that decides who can take part. */
+export type Condition = Pick<Schedule, "jobGroups" | "requiredChecks">;
+
+/** A condition about the job group also needs the check of the job, only for its gender. */
+export function requiredFor(s: Condition, gender: Gender): Fact[] {
+  const needsJob = s.jobGroups[gender] !== null && !s.requiredChecks.includes("job");
+  return needsJob ? [...s.requiredChecks, "job"] : [...s.requiredChecks];
+}
+
+/** Only compares the entered group. Whether it was checked is a question of `requiredFor`. */
+export const fitsJobGroup = (s: Condition, viewer: Pick<Viewer, "gender" | "jobGroup">): boolean =>
+  s.jobGroups[viewer.gender]?.some((group) => group === viewer.jobGroup) ?? true;
+
+/** For both genders, because a member also wants to know whom they meet. */
+export function jobConditionText({ jobGroups }: Condition): string | null {
+  if (!jobGroups.male && !jobGroups.female) return null;
+  const part = (gender: Gender) => jobGroups[gender]?.join(", ") ?? "직군 제한 없음";
+  return `남 ${part("male")} · 여 ${part("female")}`;
+}
+
+/** What a date asks of its members, for the page of the meetup. Null is a visitor. */
+export function requiredChecksText(s: Condition, gender: Gender | null): string {
+  const names = gender
+    ? factNames(requiredFor(s, gender))
+    : FACTS.flatMap((fact) => {
+        const [male, female] = (["male", "female"] as const).map((g) =>
+          requiredFor(s, g).includes(fact)
+        );
+        if (!male && !female) return [];
+        return `${FACT_NAMES[fact]}${male && female ? "" : male ? "(남)" : "(여)"}`;
+      }).join(", ");
   // Nobody may expect the usual check.
-  const warning = required.includes("marital")
+  const warning = s.requiredChecks.includes("marital")
     ? null
     : "참여자의 혼인 여부를 확인하지 않는 일정이에요.";
-  return [asks, warning].filter(Boolean).join(" · ");
+  return [names && `필수 인증: ${names}`, warning].filter(Boolean).join(" · ");
 }
 
 export const factNames = (facts: readonly Fact[]) => facts.map((f) => FACT_NAMES[f]).join(", ");

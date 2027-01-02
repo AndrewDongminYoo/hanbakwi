@@ -17,11 +17,11 @@ import {
   type VenueView,
 } from "@hanbakwi/domain";
 import {
+  accessProblem,
   addCheckIn,
   checkInCode,
   DAY_SQL,
   loadDay,
-  missingFor,
   raiseRevision,
   type Day,
 } from "./check-in.ts";
@@ -49,7 +49,7 @@ interface Guest {
   checkedIn: boolean;
   gender: Gender;
   id: string;
-  /** A sample person, whom the start checks in. One without a required check stays away. */
+  /** A sample person, whom the start checks in. One who cannot take part stays away. */
   joins: boolean;
 }
 
@@ -64,7 +64,7 @@ const loadGuests = (db: Db, day: Day): Guest[] =>
     checkedIn: g.checkedIn === 1,
     gender: g.gender,
     id: g.id,
-    joins: g.npc === 1 && missingFor(db, day, g.id).length === 0,
+    joins: g.npc === 1 && accessProblem(db, day, g) === null,
   }));
 
 const count = (guests: readonly Guest[]): PerGender<number> => ({

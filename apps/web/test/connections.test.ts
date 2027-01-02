@@ -31,7 +31,7 @@ test("one number connects both people, and each sees the profile of the other", 
     idealType: "",
     introduction: "빵을 구워요.",
     jobChecked: false,
-    jobGroup: "개발·데이터",
+    jobGroup: "IT·데이터",
     maritalChecked: true,
   });
   const theirs = await r.m.day(r.woman(1).token);

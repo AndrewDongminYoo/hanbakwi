@@ -47,6 +47,7 @@ function schedule(over: Partial<Schedule> = {}): Schedule {
     listPrice: { female: 30000, male: 50000 },
     meetupId: "m1",
     price: { female: 30000, male: 50000 },
+    jobGroups: { female: null, male: null },
     requiredChecks: ["marital"],
     startsAt: kstTime(TODAY + 10, 19),
     state: "open",
@@ -65,8 +66,8 @@ const meetup: Meetup = {
   summary: "",
   title: "성수 클래식",
 };
-const man = { birthYear: 1993, gender: "male" } as const;
-const woman = { birthYear: 1993, gender: "female" } as const;
+const man = { birthYear: 1993, gender: "male", jobGroup: "IT·데이터" } as const;
+const woman = { birthYear: 1993, gender: "female", jobGroup: "교육" } as const;
 
 test("refund percentage changes at each calendar-day boundary", () => {
   const expected: Array<[number, number]> = [

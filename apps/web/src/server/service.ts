@@ -5,6 +5,7 @@ import {
   birthBand,
   BLOCK_MESSAGES,
   blockReason,
+  blockText,
   cancelPenalty,
   cancelWarning,
   canChange,
@@ -13,6 +14,7 @@ import {
   DAY,
   EARLY_BIRD_DAYS,
   EMPTY_FILTER,
+  fitsJobGroup,
   GENDERS,
   hasRounds,
   HOUR,
@@ -31,6 +33,7 @@ import {
   refundPercent,
   regionById,
   releaseAt,
+  requiredFor,
   restrictionAt,
   rosterSnapshotAt,
   scheduleMatches,
@@ -58,15 +61,16 @@ import {
   type Recommendations,
   type Review,
   type Roster,
-  type Fact,
   type Schedule,
   type ScheduleState,
+  type Viewer,
   type WaitlistItem,
 } from "@hanbakwi/domain";
 import { deleteExpiredNotes } from "./answers.ts";
 import { hash, type User } from "./auth.ts";
 import { captureBlockIn, loadCheckIn, loadDay, settleArrivals } from "./check-in.ts";
 import { checkedFacts, endSubmissions, shownFacts } from "./checks.ts";
+import { toCondition } from "./condition.ts";
 import { returnDueCupids } from "./cupids.ts";
 import { joinTransaction, transaction, type Db } from "./db.ts";
 import { announceResults } from "./results.ts";
@@ -138,6 +142,8 @@ export interface ScheduleRow {
   born_male_to: number | null;
   born_female_from: number | null;
   born_female_to: number | null;
+  jobs_female: string | null;
+  jobs_male: string | null;
   required_checks: string;
   taken_male: number;
   taken_female: number;
@@ -173,7 +179,11 @@ export function toSchedule(r: ScheduleRow, now: number): Schedule {
     listPrice: { female: r.list_female, male: r.list_male },
     meetupId: r.meetup_id,
     price: { female: price("female"), male: price("male") },
-    requiredChecks: JSON.parse(r.required_checks) as Fact[],
+    ...toCondition({
+      jobsFemale: r.jobs_female,
+      jobsMale: r.jobs_male,
+      requiredChecks: r.required_checks,
+    }),
     startsAt: r.starts_at,
     state: r.state,
     taken: { female: r.taken_female, male: r.taken_male },
@@ -336,7 +346,9 @@ export function home(db: Db, user: User | null, now: number): Home {
 
 export function recommendations(db: Db, user: User | null, now: number): Recommendations {
   const schedules = upcomingSchedules(db, now).filter(
-    (s) => scheduleMatches(s, EMPTY_FILTER, user, now) && (!user || acceptsBirthYear(s, user))
+    (s) =>
+      scheduleMatches(s, EMPTY_FILTER, user, now) &&
+      (!user || (acceptsBirthYear(s, user) && fitsJobGroup(s, user)))
   );
   const pick = (test: (s: Schedule) => boolean) =>
     loadMeetups(db)
@@ -407,7 +419,12 @@ export function meetupDetail(db: Db, user: User | null, id: string, now: number)
         id: s.id,
         listPrice: s.listPrice,
         lowSeats: { female: low(s, "female"), male: low(s, "male") },
-        missingChecks: checked ? missingChecks(s.requiredChecks, checked) : [],
+        jobGroups: s.jobGroups,
+        // Nobody is asked for a document that would not help.
+        missingChecks:
+          user && checked && fitsJobGroup(s, user)
+            ? missingChecks(requiredFor(s, user.gender), checked)
+            : [],
         price: s.price,
         requiredChecks: s.requiredChecks,
         startsAt: s.startsAt,
@@ -584,6 +601,12 @@ export function listBookmarks(db: Db, user: User, now: number): MeetupList {
   return { bookmarkedIds: marked, items };
 }
 
+/** The member can change the job group between the sign-in of a request and its transaction. */
+const currentViewer = (db: Db, user: User): Viewer => ({
+  ...user,
+  jobGroup: shownFacts(db, user.id).jobGroup,
+});
+
 export function setWaitlist(
   db: Db,
   user: User,
@@ -597,14 +620,14 @@ export function setWaitlist(
   }
   transaction(db, () => {
     const s = loadSchedule(db, scheduleId, now);
-    const reason = blockReason(s, user, {
+    const reason = blockReason(s, currentViewer(db, user), {
       alreadyApplied: hasActiveOrder(db, user, scheduleId),
       checked: checkedFacts(db, user.id),
       now,
       penalties: loadPenalties(db, user.id),
     });
     if (reason === null) throw new ApiError(409, "seatOpen", "지금 신청할 수 있는 일정이에요.");
-    if (reason !== "soldOut") throw new ApiError(409, reason, BLOCK_MESSAGES[reason]);
+    if (reason !== "soldOut") throw new ApiError(409, reason, blockText(reason, s, user.gender));
     run(db, "INSERT OR IGNORE INTO waitlist VALUES (?, ?)", user.id, scheduleId);
   });
 }
@@ -742,13 +765,13 @@ export function createOrder(
     // A time limit can lie between the settlement of the request and this transaction.
     settle(db, now);
     const s = loadSchedule(db, input.scheduleId, now);
-    const reason = blockReason(s, user, {
+    const reason = blockReason(s, currentViewer(db, user), {
       alreadyApplied: hasActiveOrder(db, user, s.id),
       checked: checkedFacts(db, user.id),
       now,
       penalties: loadPenalties(db, user.id),
     });
-    if (reason) throw new ApiError(409, reason, BLOCK_MESSAGES[reason]);
+    if (reason) throw new ApiError(409, reason, blockText(reason, s, user.gender));
     // The number of rounds is fixed at the start, so a request that waited must not add a person.
     if (loadDay(db, s.id).startedAt !== null)
       throw new ApiError(409, "started", BLOCK_MESSAGES.started);

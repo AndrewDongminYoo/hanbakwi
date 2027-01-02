@@ -294,7 +294,7 @@ test("a member submits each fact, by a file and by a code", async () => {
     409,
     "noValue",
   ]);
-  await facts(a, token, "개발·데이터", "대졸");
+  await facts(a, token, "IT·데이터", "대졸");
   const first = await upload(a, token, "marital", FILE("family-single"));
   assert.equal(first.status, 200, JSON.stringify(first.data));
   const marital = factOf(first.data, "marital");
@@ -302,11 +302,11 @@ test("a member submits each fact, by a file and by a code", async () => {
     [marital.state, marital.endsAt, marital.reason],
     ["review", START + CHECK_REVIEW_MS, null]
   );
-  assert.equal((await scan(a, token, "job", "job-data")).status, 200);
+  assert.equal((await scan(a, token, "job", "job-it")).status, 200);
   assert.equal((await upload(a, token, "education", FILE("education-university"))).status, 200);
   assert.deepEqual(stored(a), [
     ["marital", null, null, 1],
-    ["job", "개발·데이터", null, 1],
+    ["job", "IT·데이터", null, 1],
     ["education", "대졸", null, 1],
   ]);
 });
@@ -367,7 +367,7 @@ test("nothing of another file is kept or logged", async (t) => {
   assert.ok(pulled < 60, "the server stops at the limit");
   assert.deepEqual(code(await upload(a, null, "marital", endless())), [401, "signInRequired"]);
   assert.equal((await upload(a, token, "other", FILE("family-single"))).status, 404);
-  for (const value of ["hanbakwi-sample:other", "family-single", ""])
+  for (const value of ["hanbakwi-sample:other", "hanbakwi-sample:job-data", "family-single", ""])
     assert.deepEqual(
       code(await a.call<Checks>("POST", "/checks/marital/code", token, { code: value })),
       [400, "notSample"]
@@ -427,21 +427,18 @@ test("a changed value loses the mark, and the old value does not bring it back",
   mark(a, id, "job");
   mark(a, id, "education");
   const before = await checksOf(a, token);
-  assert.deepEqual((await facts(a, token, "개발·데이터", "대졸")).data.facts, before.facts);
+  assert.deepEqual((await facts(a, token, "IT·데이터", "대졸")).data.facts, before.facts);
   const states = (c: MyChecks) => c.facts.map((f) => f.state);
-  assert.deepEqual(states((await facts(a, token, "교육·연구", "고졸")).data), [
+  assert.deepEqual(states((await facts(a, token, "교육", "고졸")).data), [
     "checked",
     "entered",
     "entered",
   ]);
-  const back = (await facts(a, token, "개발·데이터", "대졸")).data;
+  const back = (await facts(a, token, "IT·데이터", "대졸")).data;
   assert.deepEqual([states(back), back.jobTitle], [["checked", "entered", "entered"], null]);
-  assert.equal(
-    factOf((await facts(a, token, "개발·데이터", null)).data, "education").state,
-    "empty"
-  );
+  assert.equal(factOf((await facts(a, token, "IT·데이터", null)).data, "education").state, "empty");
   for (const body of [
-    { education: "박사", jobGroup: "개발·데이터" },
+    { education: "박사", jobGroup: "IT·데이터" },
     { education: null, jobGroup: "없는 직군" },
     { jobGroup: null },
   ])
@@ -452,30 +449,30 @@ test("a change of one fact leaves the other one as it is", async () => {
   const a = app();
   const token = await a.join(1);
   const { id } = await a.me(token);
-  await facts(a, token, "교육·연구");
+  await facts(a, token, "교육");
   mark(a, id, "job");
   // An old screen of another phone still shows the first job group.
   const answer = await a.call<Checks>("POST", "/facts", token, { education: "고졸" });
   assert.deepEqual(
     [answer.data.jobGroup, factOf(answer.data, "job").state, answer.data.education],
-    ["교육·연구", "checked", "고졸"]
+    ["교육", "checked", "고졸"]
   );
-  const next = await a.call<Checks>("POST", "/facts", token, { jobGroup: "금융·회계" });
-  assert.deepEqual([next.data.jobGroup, next.data.education], ["금융·회계", "고졸"]);
+  const next = await a.call<Checks>("POST", "/facts", token, { jobGroup: "금융·보험" });
+  assert.deepEqual([next.data.jobGroup, next.data.education], ["금융·보험", "고졸"]);
 });
 
 test("a changed value closes its submission, and an old rejection stays hidden", async () => {
   const a = app();
   const token = await a.join(1);
-  await scan(a, token, "job", "job-data");
+  await scan(a, token, "job", "job-it");
   a.db.exec(
     "UPDATE submissions SET result = 'rejected', reason = 'mismatch', copy = NULL, decided_at = 1"
   );
   const rejected = factOf(await checksOf(a, token), "job");
   assert.deepEqual([rejected.state, rejected.reason], ["rejected", "mismatch"]);
-  await facts(a, token, "교육·연구");
-  const open = factOf((await scan(a, token, "job", "job-teaching")).data, "job").submissionId;
-  const back = factOf((await facts(a, token, "개발·데이터")).data, "job");
+  await facts(a, token, "교육");
+  const open = factOf((await scan(a, token, "job", "job-teacher")).data, "job").submissionId;
+  const back = factOf((await facts(a, token, "IT·데이터")).data, "job");
   assert.deepEqual([back.state, back.reason, back.submissionId], ["entered", null, null]);
   assert.equal((await openFile(a, token, open ?? "")).status, 404);
 });
@@ -483,13 +480,13 @@ test("a changed value closes its submission, and an old rejection stays hidden",
 test("a change at the end of the 7 days still ends the submission", async () => {
   const a = app();
   const token = await a.join(1);
-  await scan(a, token, "job", "job-data");
+  await scan(a, token, "job", "job-it");
   const user = userByToken(a.db, token, START);
   assert.ok(user);
   // The time limit lies between the settlement of the request and its transaction.
   const end = START + CHECK_REVIEW_MS;
-  saveFacts(a.db, user, { jobGroup: "교육·연구" }, () => end);
-  assert.deepEqual(stored(a), [["job", "개발·데이터", "ended", 0]]);
+  saveFacts(a.db, user, { jobGroup: "교육" }, () => end);
+  assert.deepEqual(stored(a), [["job", "IT·데이터", "ended", 0]]);
   a.clock.now = end;
   assert.ok((await a.me(token)).notifications.some((n) => n.text.includes("7일")));
 });
@@ -501,16 +498,16 @@ test("a value that a paid meetup needs cannot change before its end", async () =
   const { id, token } = await day.member(1);
   mark(a, id, "job");
   const change = async (group: string) => code(await facts(a, token, group));
-  assert.deepEqual(await change("교육·연구"), [409, "factInUse"]);
-  assert.equal((await facts(a, token, "개발·데이터", "대졸")).status, 200);
+  assert.deepEqual(await change("교육"), [409, "factInUse"]);
+  assert.equal((await facts(a, token, "IT·데이터", "대졸")).status, 200);
   a.clock.now = START + 90 * MINUTE;
-  assert.deepEqual(await change("교육·연구"), [409, "factInUse"]);
+  assert.deepEqual(await change("교육"), [409, "factInUse"]);
   a.db.exec("UPDATE orders SET status = 'cancelled' WHERE schedule_id = 'day'");
-  assert.equal((await facts(a, token, "교육·연구")).status, 200);
+  assert.equal((await facts(a, token, "교육")).status, 200);
   mark(a, id, "job");
   a.db.exec("UPDATE orders SET status = 'paid' WHERE schedule_id = 'day'");
   a.clock.now = START + 24 * 60 * MINUTE;
-  assert.equal((await facts(a, token, "금융·회계")).status, 200);
+  assert.equal((await facts(a, token, "금융·보험")).status, 200);
 });
 
 test("a changed job leaves the waitlist of each date that needs it", async () => {
@@ -532,7 +529,7 @@ test("a changed job leaves the waitlist of each date that needs it", async () =>
   const order = (await a.buy(buyer, needs.id)).data;
   for (const s of [needs, other])
     assert.equal((await a.call("PUT", `/waitlist/${s.id}`, token)).status, 200);
-  await facts(a, token, "교육·연구");
+  await facts(a, token, "교육");
   const left = a.db.prepare("SELECT schedule_id AS s FROM waitlist WHERE user_id = ?").all(id);
   assert.deepEqual(
     left.map((r) => r.s),
@@ -550,7 +547,7 @@ test("nobody can tell an entered fact from an open, a rejected or an ended one",
     r.a.db.exec(`UPDATE users SET marital_checked_at = NULL WHERE id = '${man.id}'`);
     if (result !== "none")
       for (const [fact, sample] of [
-        ["job", "job-data"],
+        ["job", "job-it"],
         ["marital", "family-married"],
       ] as const)
         assert.equal((await scan(r.a, man.token, fact, sample)).status, 200);
@@ -574,17 +571,17 @@ test("nobody can tell an entered fact from an open, a rejected or an ended one",
 test("the own answers have the facts of the member", async () => {
   const a = app();
   const token = await a.join(1);
-  await facts(a, token, "의료·법률", "고졸");
+  await facts(a, token, "의료·보건", "고졸");
   const me: Me = await a.me(token);
   assert.deepEqual(
     [me.jobGroup, me.jobChecked, me.education, me.maritalChecked],
-    ["의료·법률", false, { checked: false, level: "고졸" }, true]
+    ["의료·보건", false, { checked: false, level: "고졸" }, true]
   );
 });
 
 const FOUND: Record<Fact, Found> = {
   education: { fact: "education", level: "대졸" },
-  job: { fact: "job", jobGroup: "개발·데이터", title: " 앱 개발자 " },
+  job: { fact: "job", jobGroup: "IT·데이터", title: " 앱 개발자 " },
   marital: { fact: "marital", married: false },
 };
 /** One newcomer with an open document for each fact, and the operator. */
@@ -592,10 +589,10 @@ async function queue() {
   const a = app();
   const token = await newcomer(a);
   const { id } = await a.me(token);
-  await facts(a, token, "개발·데이터", "대졸");
+  await facts(a, token, "IT·데이터", "대졸");
   for (const [fact, sample] of [
     ["marital", "family-single"],
-    ["job", "job-data"],
+    ["job", "job-it"],
     ["education", "education-university"],
   ] as const) {
     a.clock.now += MINUTE;
@@ -620,7 +617,7 @@ test("the operator sees the open documents, and nothing that names the member", 
     list.data.map((c) => [c.fact, c.value, c.sentAt, c.rejections, c.lastReason]),
     [
       ["marital", null, START + MINUTE, 0, null],
-      ["job", "개발·데이터", START + 2 * MINUTE, 0, null],
+      ["job", "IT·데이터", START + 2 * MINUTE, 0, null],
       ["education", "대졸", START + 3 * MINUTE, 0, null],
     ]
   );
@@ -666,7 +663,7 @@ test("the server refuses an approval that the document does not prove", async ()
   const before = stored(q.a);
   for (const [fact, found] of [
     ["marital", { fact: "marital", married: true }],
-    ["job", { ...FOUND.job, jobGroup: "교육·연구" }],
+    ["job", { ...FOUND.job, jobGroup: "교육" }],
     ["job", { ...FOUND.job, title: " " }],
     ["education", { fact: "education", level: "고졸" }],
   ] as const)
@@ -680,7 +677,7 @@ test("each rejection gives its reason, and a new document can follow", async () 
   for (const [fact, reason, found] of [
     ["marital", "married", { fact: "marital", married: true }],
     ["marital", "wrongType", null],
-    ["job", "mismatch", { ...FOUND.job, jobGroup: "교육·연구" }],
+    ["job", "mismatch", { ...FOUND.job, jobGroup: "교육" }],
     ["education", "unreadable", null],
   ] as const) {
     const q = await queue();
@@ -721,10 +718,10 @@ test("a reason must fit what the operator read", async () => {
 test("a count of rejections belongs to one value", async () => {
   const q = await queue();
   await q.reject("job", "wrongType");
-  await facts(q.a, q.token, "교육·연구", "대졸");
-  await scan(q.a, q.token, "job", "job-teaching");
+  await facts(q.a, q.token, "교육", "대졸");
+  await scan(q.a, q.token, "job", "job-teacher");
   const job = (await q.admin("GET", "")).data.find((c) => c.fact === "job");
-  assert.deepEqual([job?.value, job?.rejections, job?.lastReason], ["교육·연구", 0, null]);
+  assert.deepEqual([job?.value, job?.rejections, job?.lastReason], ["교육", 0, null]);
 });
 
 test("a decision needs an open submission", async () => {
@@ -735,7 +732,7 @@ test("a decision needs an open submission", async () => {
     await q.idOfFact("education"),
   ];
   await q.approve("marital");
-  await facts(q.a, q.token, "교육·연구", "대졸");
+  await facts(q.a, q.token, "교육", "대졸");
   await q.a.call("DELETE", `/checks/submissions/${education}`, q.token);
   for (const [fact, id] of [
     ["marital", marital],

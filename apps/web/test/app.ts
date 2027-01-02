@@ -64,7 +64,7 @@ export function app() {
     const phone = `0101234${String(n).padStart(4, "0")}`;
     const code = (await call<{ demoCode: string }>("POST", "/auth/request", null, { phone })).data
       .demoCode;
-    const identity = { birthDate, gender, jobGroup: "개발·데이터", name: `테스트${n}` };
+    const identity = { birthDate, gender, jobGroup: "IT·데이터", name: `테스트${n}` };
     const login = await call<{ token: string }>("POST", "/auth/verify", null, {
       code,
       identity,

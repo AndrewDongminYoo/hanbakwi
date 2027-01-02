@@ -19,19 +19,19 @@ export const SAMPLES: readonly Sample[] = [
     title: "가족관계증명서 · 배우자 있음",
   },
   {
-    id: "job-data",
-    sha256: "3b14081345aa7157404788b4aa6f508aeb9559157ffbbcfba07a8e5d1fb7addd",
+    id: "job-it",
+    sha256: "20706c9eac4d8cde270327a5c9f0eebd8026f5ad45eac020c192a1063618bb19",
     title: "재직증명서 · 앱 개발자",
   },
   {
-    id: "job-teaching",
-    sha256: "05bea4eb0b29b3948c5b0c5329e282e5bf9d3530582ac79aa80fa602478bf263",
+    id: "job-teacher",
+    sha256: "a7c7bf5fbf2ba86ade1c85c5617498a1062c463a1f8c1f23e9600ba2fd03fe21",
     title: "재직증명서 · 초등학교 교사",
   },
   {
-    id: "job-finance",
-    sha256: "20a73a51440baf8f3f6f509f4c6cc96a64c59a140b17495ef4af9dafbd3b4092",
-    title: "재직증명서 · 회계사",
+    id: "job-bank",
+    sha256: "c2a20e1774fe0ca5740155221840cf148b491304391be216ff62dcaf4acebb2f",
+    title: "재직증명서 · 은행원",
   },
   {
     id: "job-marketing",
@@ -44,19 +44,49 @@ export const SAMPLES: readonly Sample[] = [
     title: "재직증명서 · 그래픽 디자이너",
   },
   {
-    id: "job-medical",
-    sha256: "71f14a734304a3a4f2cabdcfe912a181e3b50feb67cb616cf97c7712d717754d",
+    id: "job-nurse",
+    sha256: "0af69f9bd0255dca0a4b95946d18f3e7124642173d203c1016c0b9cf7b4584ef",
     title: "재직증명서 · 간호사",
   },
   {
-    id: "job-engineering",
-    sha256: "b8fc90a0d5f6df4d3839dc8c2446dbada732b5e39fb7366071b82a7acd8aeb32",
+    id: "job-engineer",
+    sha256: "410f8e52738e790f8c8d64745e48fe7fb4c00dee8a939ba913bd10961190ad92",
     title: "재직증명서 · 기계 설계 기사",
   },
   {
-    id: "job-public",
-    sha256: "0ba218cf23ac57471952b42bfb3569450be97ee2d2a5395a724423e3440f7047",
-    title: "재직증명서 · 사서",
+    id: "job-civil",
+    sha256: "00b09cba5206840640a8c507f9aefa1ef5674064b709bde2a2e79120d090fc1b",
+    title: "재직증명서 · 구청 주무관",
+  },
+  {
+    id: "job-legal",
+    sha256: "3fa9e140e12b2d805a74c6b8d60b2f7fc8f8c93e242d6d0d5785a861ff7e9fb9",
+    title: "재직증명서 · 변호사",
+  },
+  {
+    id: "job-research",
+    sha256: "bdfd5d66251bba19d2f27324cbd6efe156faa73037202b506c0e444581d3a697",
+    title: "재직증명서 · 연구원",
+  },
+  {
+    id: "job-office",
+    sha256: "9bc852027d9badb516f927d8da1082f96922db792bbebe5ffdb2564104b171d6",
+    title: "재직증명서 · 인사 담당자",
+  },
+  {
+    id: "job-sales",
+    sha256: "bb65cb7a84382c364ea8da9dfd292209875a5bd55b875758b5a9bb2553690776",
+    title: "재직증명서 · 해외 영업 담당자",
+  },
+  {
+    id: "job-service",
+    sha256: "9c7deba2d3f12a7e21a6d46006142a47b8b60591db85c53f1e236753f7e39845",
+    title: "재직증명서 · 제과점 대표",
+  },
+  {
+    id: "job-other",
+    sha256: "c9377fb0a8109cfac596da61fcd2b8c58395d580e55f16278546852910eecca1",
+    title: "재직증명서 · 농업인",
   },
   {
     id: "education-high",

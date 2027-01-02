@@ -98,11 +98,12 @@ function candidates(db: Db, s: Schedule, gender: Gender, now: number) {
     consent: number;
     hasDevice: number;
     id: string;
+    jobGroup: string;
     lastAttendedAt: number;
     name: string;
   }>(
     db,
-    `SELECT u.id, u.name, u.birth_year AS birthYear, u.ad_consent_at IS NOT NULL AS consent,
+    `SELECT u.id, u.name, u.birth_year AS birthYear, u.job_group AS jobGroup, u.ad_consent_at IS NOT NULL AS consent,
       max(s.starts_at) AS lastAttendedAt,
       EXISTS (SELECT 1 FROM push_tokens t JOIN sessions n ON n.token_hash = t.session_hash
         WHERE t.user_id = u.id AND n.expires_at > ?) AS hasDevice
@@ -127,7 +128,7 @@ function candidates(db: Db, s: Schedule, gender: Gender, now: number) {
     return (
       blockReason(
         s,
-        { birthYear: u.birthYear, gender },
+        { birthYear: u.birthYear, gender, jobGroup: u.jobGroup },
         {
           alreadyApplied: applied !== undefined,
           checked: checkedFacts(db, u.id),
